@@ -1,0 +1,70 @@
+name: core-api
+
+x-php: &php
+  build:
+    context: .
+    dockerfile: docker/php/Dockerfile
+    args:
+      PHP_VERSION: ${PHP_VERSION:-8.4}
+  image: core-api-php:${PHP_VERSION:-8.4}
+  working_dir: /package
+  environment: &php-env
+    DB_CONNECTION: mysql
+    DB_HOST: mysql
+    DB_PORT: 3306
+    DB_DATABASE: ${DB_DATABASE:-core_api_testing}
+    DB_USERNAME: ${DB_USERNAME:-core_api}
+    DB_PASSWORD: ${DB_PASSWORD:-secret}
+  volumes:
+    - .:/package
+    - package_vendor:/package/vendor
+    - dev_app:/dev-app
+    - ./dev-app-overlay:/dev-app-overlay:ro
+    - composer_cache:/tmp/composer-cache
+
+services:
+  # Tooling container: docker compose run --rm php composer test
+  php:
+    <<: *php
+    profiles: ["tools"]
+    depends_on:
+      mysql:
+        condition: service_healthy
+
+  # Development Laravel application that consumes the package (http://localhost:8000)
+  app:
+    <<: *php
+    working_dir: /dev-app
+    command: ["sh", "/package/docker/bin/serve-dev-app.sh"]
+    environment:
+      <<: *php-env
+      DB_DATABASE: ${DEV_DB_DATABASE:-core_api_dev}
+    ports:
+      - "${APP_PORT:-8088}:8000"
+    depends_on:
+      mysql:
+        condition: service_healthy
+
+  mysql:
+    image: mysql:8.4
+    environment:
+      MYSQL_ROOT_PASSWORD: ${DB_ROOT_PASSWORD:-root}
+      MYSQL_DATABASE: ${DEV_DB_DATABASE:-core_api_dev}
+      MYSQL_USER: ${DB_USERNAME:-core_api}
+      MYSQL_PASSWORD: ${DB_PASSWORD:-secret}
+    ports:
+      - "${MYSQL_PORT:-33066}:3306"
+    volumes:
+      - mysql_data:/var/lib/mysql
+      - ./docker/mysql/init.sql:/docker-entrypoint-initdb.d/init.sql:ro
+    healthcheck:
+      test: ["CMD-SHELL", "mysqladmin ping -h 127.0.0.1 -uroot -p$$MYSQL_ROOT_PASSWORD --silent"]
+      interval: 5s
+      timeout: 5s
+      retries: 30
+
+volumes:
+  mysql_data:
+  package_vendor:
+  dev_app:
+  composer_cache:

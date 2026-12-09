@@ -1,0 +1,139 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  quality:
+    name: Code quality (PHP 8.4)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: shivammathur/setup-php@v2
+        with:
+          php-version: '8.4'
+          extensions: mbstring, intl, pdo_mysql, bcmath
+          coverage: none
+          tools: composer:v2
+
+      - name: Cache Composer
+        uses: actions/cache@v4
+        with:
+          path: ~/.composer/cache
+          key: composer-quality-${{ hashFiles('composer.json') }}
+          restore-keys: composer-quality-
+
+      - run: composer update --prefer-dist --no-progress
+      - run: composer validate --strict
+      - run: vendor/bin/pint --test
+      - run: vendor/bin/phpstan analyse --memory-limit=-1 --no-progress
+
+  tests:
+    name: PHP ${{ matrix.php }} / Laravel ${{ matrix.laravel }}
+    runs-on: ubuntu-latest
+    needs: quality
+    strategy:
+      fail-fast: false
+      matrix:
+        php: ['8.2', '8.3', '8.4']
+        laravel: ['12', '13']
+        exclude:
+          - php: '8.2'
+            laravel: '13'
+        include:
+          - laravel: '12'
+            testbench: '^10.0'
+          - laravel: '13'
+            testbench: '^11.0'
+
+    services:
+      mysql:
+        image: mysql:8.4
+        env:
+          MYSQL_ROOT_PASSWORD: root
+          MYSQL_DATABASE: core_api_testing
+          MYSQL_USER: core_api
+          MYSQL_PASSWORD: secret
+        ports:
+          - 3306:3306
+        options: >-
+          --health-cmd="mysqladmin ping -h 127.0.0.1 -uroot -proot --silent"
+          --health-interval=5s
+          --health-timeout=5s
+          --health-retries=20
+
+    env:
+      DB_HOST: 127.0.0.1
+      DB_PORT: 3306
+      DB_DATABASE: core_api_testing
+      DB_USERNAME: core_api
+      DB_PASSWORD: secret
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: shivammathur/setup-php@v2
+        with:
+          php-version: ${{ matrix.php }}
+          extensions: mbstring, intl, pdo_mysql, bcmath
+          coverage: none
+          tools: composer:v2
+
+      - name: Cache Composer
+        uses: actions/cache@v4
+        with:
+          path: ~/.composer/cache
+          key: composer-${{ matrix.php }}-${{ matrix.laravel }}-${{ hashFiles('composer.json') }}
+          restore-keys: composer-${{ matrix.php }}-${{ matrix.laravel }}-
+
+      - name: Pin the Laravel version under test
+        run: >
+          composer require --no-update --no-interaction --dev
+          "laravel/framework:^${{ matrix.laravel }}.0"
+          "orchestra/testbench:${{ matrix.testbench }}"
+
+      - run: composer update --prefer-dist --no-progress --with-all-dependencies
+
+      - name: Test suites
+        run: |
+          vendor/bin/phpunit --testsuite Unit
+          vendor/bin/phpunit --testsuite Component
+          vendor/bin/phpunit --testsuite Integration
+          vendor/bin/phpunit --testsuite Feature
+          vendor/bin/phpunit --testsuite Security
+
+  dev-app:
+    name: Dev app consumes the package (Docker)
+    runs-on: ubuntu-latest
+    needs: quality
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Build tooling image
+        run: docker compose build php
+
+      - name: Install package dependencies
+        run: docker compose run --rm php composer install --no-progress
+
+      - name: Unit, component, integration, feature and security tests in Docker
+        run: docker compose run --rm php vendor/bin/phpunit
+
+      - name: Create the development Laravel app (path dependency on the package)
+        run: docker compose run --rm php composer dev:install
+
+      - name: Start the dev app
+        run: docker compose up -d app
+
+      - name: End-to-end tests over real HTTP
+        run: docker compose run --rm php composer dev:test
+
+      - name: Logs on failure
+        if: failure()
+        run: docker compose logs --no-color

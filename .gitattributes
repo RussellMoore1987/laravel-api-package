@@ -1,0 +1,11 @@
+* text=auto eol=lf
+*.sh text eol=lf
+*.ps1 text eol=crlf
+/tests export-ignore
+/docker export-ignore
+/dev-app-overlay export-ignore
+/.github export-ignore
+/docker-compose.yml export-ignore
+/phpunit.xml export-ignore
+/phpstan.neon.dist export-ignore
+/pint.json export-ignore

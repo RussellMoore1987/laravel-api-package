@@ -1,0 +1,11 @@
+/vendor/
+/.phpunit.cache/
+/.phpunit.result.cache
+/.phpstan.cache/
+/.pint.cache
+/composer.lock
+/.env
+/build/
+.idea/
+.vscode/
+.DS_Store
