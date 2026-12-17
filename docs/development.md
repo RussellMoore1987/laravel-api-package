@@ -38,6 +38,8 @@ Configuration is by environment variables with defaults (see `.env.example`; cop
 
 Tests are independent and order-agnostic: the schema is built once per run and every test runs inside a rolled-back transaction (`RefreshDatabase`). The fixture models and tables live in `tests/Fixtures`.
 
+REST and Context HTTP tests are grouped by area in `tests/Integration/Rest/` and `tests/Integration/Context/`; their shared client and request helpers are in `tests/Integration/ApiIntegrationTestCase.php`. Each folder also has a `*CoverageTest.php` for end-to-end parameter and lifecycle smoke tests.
+
 ## The development app
 
 `composer dev:install` (run inside the tooling container) creates a Laravel skeleton in the `dev_app` volume, applies `dev-app-overlay/` (models, config, migration, seeder, E2E tests), requires this package through a Composer **path repository** (symlinked to `/package`, so edits are live), installs Sanctum, migrates and seeds. The seeder prints a dev token once.
