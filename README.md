@@ -182,6 +182,9 @@ Everything runs in Docker (PHP, Composer, MySQL, a Laravel dev app that consumes
 ./dev.ps1 test         # all suites against MySQL
 ./dev.ps1 quality      # composer validate + Pint + PHPStan
 ./dev.ps1 dev-install; docker compose up -d app; ./dev.ps1 dev-test   # end-to-end over real HTTP
+
+docker-compose up # Start all services defined in the Docker Compose file
+docker-compose down # Stop and remove all services defined in the Docker Compose file
 ```
 
 See [docs/development.md](docs/development.md).
