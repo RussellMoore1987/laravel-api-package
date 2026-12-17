@@ -14,7 +14,7 @@ class ContextBulkTest extends ApiIntegrationTestCase
             'data' => [['first_name' => 'John'], ['first_name' => 'Mary']],
         ]]]);
 
-        $response->assertStatus(422)->assertJsonPath('data.customers.info.failed', 2);
+        $response->assertStatus(422)->assertJsonPath('results.customers.info.failed', 2);
         $this->assertSame(0, Customer::query()->count());
 
         $response = $this->context(['responseMode' => 'dataOnlySlim', 'requests' => ['customers' => [
@@ -22,6 +22,6 @@ class ContextBulkTest extends ApiIntegrationTestCase
             'data' => [['first_name' => 'John', 'last_name' => 'A'], ['first_name' => 'Mary', 'last_name' => 'B']],
         ]]]);
 
-        $response->assertCreated()->assertJsonPath('data.customers.info.successful', 2);
+        $response->assertCreated()->assertJsonPath('results.customers.info.successful', 2);
     }
 }

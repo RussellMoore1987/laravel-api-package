@@ -88,10 +88,12 @@ curl -X POST https://example.com/api/v1/context -H "Authorization: Bearer 1|…"
   "atomic": true,
   "requests": {
     "customer": { "resource": "customers", "action": "create", "data": { "first_name": "John", "last_name": "Smith" } },
-    "order":    { "resource": "orders", "action": "create", "data": { "customer_id": "@customer.data.id", "status": "open" } }
+    "order":    { "resource": "orders", "action": "create", "data": { "customer_id": "@customer.record.id", "status": "open" } }
   }
 }'
 ```
+
+Responses group named requests under `results`: list reads and bulk operations use `records`, single-record operations use `record`, and mass updates and custom actions use `result`. Input payloads still use `data`.
 
 ## Configuration
 

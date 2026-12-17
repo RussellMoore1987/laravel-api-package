@@ -14,20 +14,20 @@ class RestGeneralTest extends ApiIntegrationTestCase
 
         $dataOnly = $this->getJson('/api/v1/customers?responseMode=dataOnly');
         $dataOnly->assertOk()->assertJsonPath('info.responseMode', 'dataOnly');
-        $this->assertSame(['pagination'], array_keys($dataOnly->json('data.customers.info')));
+        $this->assertSame(['pagination'], array_keys($dataOnly->json('results.customers.info')));
 
         $slim = $this->getJson('/api/v1/customers?responseMode=dataOnlySlim');
-        $this->assertSame(['data'], array_keys($slim->json()));
+        $this->assertSame(['results'], array_keys($slim->json()));
 
         $columns = $this->getJson('/api/v1/customers?responseMode=columnData');
-        $columns->assertOk()->assertJsonMissingPath('data.customers.data')->assertJsonPath('data.customers.info.columns.id.readable', true);
+        $columns->assertOk()->assertJsonMissingPath('results.customers.records')->assertJsonPath('results.customers.info.columns.id.readable', true);
 
         $form = $this->getJson('/api/v1/customers?responseMode=formData');
-        $form->assertOk()->assertJsonPath('data.customers.info.form.first_name.required', true);
-        $this->assertSame(['form'], array_keys($form->json('data.customers.info')));
+        $form->assertOk()->assertJsonPath('results.customers.info.form.first_name.required', true);
+        $this->assertSame(['form'], array_keys($form->json('results.customers.info')));
 
         $meta = $this->getJson('/api/v1/customers?responseMode=dataOnlySlim&responseMeta=form,columns');
-        $this->assertEqualsCanonicalizing(['pagination', 'form', 'columns'], array_keys($meta->json('data.customers.info')));
+        $this->assertEqualsCanonicalizing(['pagination', 'form', 'columns'], array_keys($meta->json('results.customers.info')));
     }
 
     public function test_unknown_response_modes_are_rejected(): void
@@ -54,10 +54,10 @@ class RestGeneralTest extends ApiIntegrationTestCase
         $response = $this->getJson('/api/v1/customers?responseMode=dataOnlySlim&include=addresses,orders&relationships[orders][status]=open&relationships[orders][columns]=id,status');
 
         $response->assertOk()
-            ->assertJsonCount(1, 'data.customers.data.0.addresses')
-            ->assertJsonCount(1, 'data.customers.data.0.orders')
-            ->assertJsonPath('data.customers.data.0.orders.0.status', 'open');
-        $this->assertSame(['id', 'status'], array_keys($response->json('data.customers.data.0.orders.0')));
+            ->assertJsonCount(1, 'results.customers.records.0.addresses')
+            ->assertJsonCount(1, 'results.customers.records.0.orders')
+            ->assertJsonPath('results.customers.records.0.orders.0.status', 'open');
+        $this->assertSame(['id', 'status'], array_keys($response->json('results.customers.records.0.orders.0')));
     }
 
     public function test_parents_can_be_filtered_by_related_records(): void
@@ -68,9 +68,9 @@ class RestGeneralTest extends ApiIntegrationTestCase
         $this->makeOrder($with, ['status' => 'open']);
 
         $this->getJson('/api/v1/customers?responseMode=dataOnlySlim&whereHas[orders][status]=open')
-            ->assertJsonCount(1, 'data.customers.data')->assertJsonPath('data.customers.data.0.last_name', 'With');
+            ->assertJsonCount(1, 'results.customers.records')->assertJsonPath('results.customers.records.0.last_name', 'With');
         $this->getJson('/api/v1/customers?responseMode=dataOnlySlim&whereHas[orders][status]=open&whereHas[orders][count]=3::gte')
-            ->assertJsonCount(0, 'data.customers.data');
+            ->assertJsonCount(0, 'results.customers.records');
     }
 
     public function test_many_to_many_relationships(): void
@@ -79,7 +79,7 @@ class RestGeneralTest extends ApiIntegrationTestCase
         $product->tags()->attach(Tag::query()->create(['name' => 'Summer'])->id);
 
         $this->getJson('/api/v1/products?responseMode=dataOnlySlim&include=tags')
-            ->assertOk()->assertJsonPath('data.products.data.0.tags.0.name', 'Summer');
+            ->assertOk()->assertJsonPath('results.products.records.0.tags.0.name', 'Summer');
     }
 
     public function test_method_calls_are_returned_per_record(): void
@@ -88,8 +88,8 @@ class RestGeneralTest extends ApiIntegrationTestCase
 
         $this->getJson('/api/v1/customers?responseMode=dataOnlySlim&methodCalls=fullName,orderCount')
             ->assertOk()
-            ->assertJsonPath('data.customers.data.0.fullName', 'Ada Lovelace')
-            ->assertJsonPath('data.customers.data.0.orderCount', 0);
+            ->assertJsonPath('results.customers.records.0.fullName', 'Ada Lovelace')
+            ->assertJsonPath('results.customers.records.0.orderCount', 0);
     }
 
     public function test_soft_deleted_records_can_be_listed_on_request(): void
@@ -98,7 +98,7 @@ class RestGeneralTest extends ApiIntegrationTestCase
         $this->makeCustomer(['last_name' => 'Gone'])->delete();
 
         $this->getJson('/api/v1/customers?responseMode=dataOnlySlim&trashed=only')
-            ->assertOk()->assertJsonCount(1, 'data.customers.data')->assertJsonPath('data.customers.data.0.last_name', 'Gone');
+            ->assertOk()->assertJsonCount(1, 'results.customers.records')->assertJsonPath('results.customers.records.0.last_name', 'Gone');
     }
 
     public function test_responses_carry_rate_limit_and_security_headers(): void

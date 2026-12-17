@@ -2,6 +2,10 @@
 
 The two specifications (Context API, REST API) are the source of truth. Where they are silent, ambiguous or contradict each other, the decision taken is recorded here. User-confirmed choices are marked **(confirmed)**.
 
+## Breaking change: response keys
+
+The envelope now uses `results`, with `records`, `record`, or `result` for each payload and `record` for successful bulk items. This removes ambiguity between request input `data` and the different response levels. References use the new paths; no old-key aliases are provided. Existing idempotency entries replay their stored old response until expiry.
+
 ## Project decisions
 
 | # | Decision |
@@ -21,11 +25,11 @@ The two specifications (Context API, REST API) are the source of truth. Where th
 | R1 | `fields` vs `columns`; `sort` vs `orderBy` | Canonical `columns` and `orderBy` (REST §2). `fields` and `sort` (`-col`) are accepted aliases everywhere. |
 | R2 | §45 comment: unlisted relationships are "completely exposed" vs §43/§56: unlisted relationships are not exposed | **Deny by default.** Unlisted (or missing) `relationships` means none are exposed (REST §56 is explicit). |
 | R3 | Action name `get` (Context) vs `read` (config/REST) | Canonical `read`; `get` is an alias. |
-| R4 | Single-record response: flat (REST §10) vs keyed by resource (§33, §39) | Always keyed: `data.<name>.{success, data}`; `data` is an object for a record and a list for a collection. |
+| R4 | Single-record response: flat (REST §10) vs keyed by resource (§33, §39) | Always keyed: `results.<name>.{success, record}` for a single record, `records` for a collection, and `result` for a non-record value. |
 | R5 | Option lists: strings (`fullInfo`) vs `{value,label}` (`formData`) | Always `{value, label}` objects. |
 | R6 | snake_case metadata (Context §15, §53) vs camelCase (REST §2, §60) | camelCase for all API controls and metadata; model columns are unchanged. |
 | R7 | Error key `rate_limit` (Context §40) vs `rateLimit` (REST §53) | `rateLimit`; quota uses `quota`. |
-| R8 | Failed single-resource REST responses (§51: `{errors}`) vs keyed result shape (§39) | REST single failures are `{"errors": …}` with the HTTP status; Context failures live inside `data.<name>`; whole-call failures are `{"errors": …}`. Bulk results always use the keyed shape (§47). |
+| R8 | Failed single-resource REST responses (§51: `{errors}`) vs keyed result shape (§39) | REST single failures are `{"errors": …}` with the HTTP status; Context failures live inside `results.<name>`; whole-call failures are `{"errors": …}`. Bulk results always use the keyed shape (§47). |
 | R9 | HTTP status for Context calls with mixed outcomes (§36) | All succeeded → `200`/`201`; all failed → the first failure's status; mixed → `200` with per-request flags. |
 | R10 | Bulk default `allOrNothing` | `true` for REST (§46) and Context. |
 | R11 | `unsafeModeOn` with `Order::class` and `['model' => …]` entries | Models without `fields` are only accepted in unsafe mode (all columns except model `$hidden`; keys/timestamps read-only; relationships discovered by return type). Refused in production. |

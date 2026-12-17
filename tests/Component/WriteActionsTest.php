@@ -569,7 +569,7 @@ class WriteActionsTest extends TestCase
         $this->assertTrue($result->success);
         $this->assertSame(201, $result->status);
         $this->assertSame([0, 1], array_column($result->data, 'index'));
-        $this->assertSame('Two', $result->data[1]['data']['last_name']);
+        $this->assertSame('Two', $result->data[1]['record']['last_name']);
         $this->assertSame(['total' => 2, 'successful' => 2, 'failed' => 0, 'allOrNothing' => true], $result->summary);
         $this->assertSame(2, Customer::query()->count());
     }

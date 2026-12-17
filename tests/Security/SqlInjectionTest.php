@@ -84,7 +84,7 @@ class SqlInjectionTest extends TestCase
             $this->assertNoLeak($response->getContent());
 
             if ($response->getStatusCode() === 200 && ! str_starts_with($query, 'state[]')) {
-                $this->assertCount(0, $response->json('data.customers.data'), "no row may match: {$query}");
+                $this->assertCount(0, $response->json('results.customers.records'), "no row may match: {$query}");
             }
         }
 
@@ -103,10 +103,10 @@ class SqlInjectionTest extends TestCase
         ]]);
 
         $this->assertNoLeak($response->getContent());
-        $this->assertCount(0, $response->json('data.eq.data') ?? []);
-        $this->assertSame(['Adams'], array_column($response->json('data.in.data') ?? [], 'last_name'));
-        $this->assertCount(0, $response->json('data.verbose.data') ?? []);
-        $this->assertCount(0, $response->json('data.group.data') ?? []);
+        $this->assertCount(0, $response->json('results.eq.records') ?? []);
+        $this->assertSame(['Adams'], array_column($response->json('results.in.records') ?? [], 'last_name'));
+        $this->assertCount(0, $response->json('results.verbose.records') ?? []);
+        $this->assertCount(0, $response->json('results.group.records') ?? []);
         $this->assertDatabaseIsIntact();
     }
 
@@ -121,7 +121,7 @@ class SqlInjectionTest extends TestCase
             $this->assertNoLeak($response->getContent());
             $this->assertNotSame(500, $response->getStatusCode(), $field);
             if ($response->getStatusCode() === 200) {
-                $this->assertCount(0, $response->json('data.customers.data'), "{$field} must not match");
+                $this->assertCount(0, $response->json('results.customers.records'), "{$field} must not match");
             }
         }
 
@@ -196,7 +196,7 @@ class SqlInjectionTest extends TestCase
 
         $this->assertNoLeak($response->getContent());
         foreach (array_keys($requests) as $name) {
-            $this->assertFalse($response->json("data.{$name}.success") ?? false, "request '{$name}' must be rejected");
+            $this->assertFalse($response->json("results.{$name}.success") ?? false, "request '{$name}' must be rejected");
         }
         $this->assertDatabaseIsIntact();
     }
@@ -227,7 +227,7 @@ class SqlInjectionTest extends TestCase
         ]]);
         $this->assertNoLeak($context->getContent());
         foreach (['read', 'delete', 'bulk'] as $name) {
-            $this->assertFalse($context->json("data.{$name}.success"), $name);
+            $this->assertFalse($context->json("results.{$name}.success"), $name);
         }
         $this->assertDatabaseIsIntact();
     }
@@ -238,12 +238,12 @@ class SqlInjectionTest extends TestCase
         $stored = $this->postJson('/api/v1/customers?responseMode=dataOnlySlim', ['first_name' => 'Bobby', 'last_name' => $evil])->assertCreated();
 
         $this->getJson('/api/v1/customers?responseMode=dataOnlySlim&last_name='.rawurlencode($evil))
-            ->assertOk()->assertJsonCount(1, 'data.customers.data')->assertJsonPath('data.customers.data.0.last_name', $evil);
+            ->assertOk()->assertJsonCount(1, 'results.customers.records')->assertJsonPath('results.customers.records.0.last_name', $evil);
 
         $this->postJson('/api/v1/context', ['requests' => ['customers' => ['filters' => ['or' => [['last_name' => $evil]]]]]])->assertOk();
         $this->assertTrue(Schema::hasTable('customers'));
         $this->assertSame(4, Customer::query()->count());
-        $this->assertNotNull($stored->json('data.customers.data.id'));
+        $this->assertNotNull($stored->json('results.customers.record.id'));
     }
 
     public function test_write_payload_values_cannot_inject_sql(): void

@@ -9,6 +9,7 @@ use CoreIntegration\LaravelApi\Auth\RateLimitStatus;
 use CoreIntegration\LaravelApi\Enums\Action;
 use CoreIntegration\LaravelApi\Enums\Operator;
 use CoreIntegration\LaravelApi\Enums\ResponseMode;
+use CoreIntegration\LaravelApi\Enums\ResultKind;
 use CoreIntegration\LaravelApi\Exceptions\ApiException;
 use CoreIntegration\LaravelApi\Exceptions\ConflictException;
 use CoreIntegration\LaravelApi\Exceptions\ForbiddenException;
@@ -77,10 +78,13 @@ class ValueObjectsTest extends TestCase
         $this->assertSame(Action::Create, $failed->action);
 
         $ok = new ResourceResult('c', 'customers', true, 200, ['id' => 1]);
-        $this->assertSame(['success' => true, 'data' => ['id' => 1]], $ok->toReference());
+        $this->assertSame(['success' => true, 'record' => ['id' => 1]], $ok->toReference());
         $this->assertFalse($ok->with(withData: false)->withData);
         $this->assertTrue($ok->with(noContent: true)->noContent);
         $this->assertSame(['id' => 1], $ok->with(withData: false)->data);
+
+        $list = new ResourceResult('c', 'customers', true, data: [], kind: ResultKind::Records);
+        $this->assertSame(['success' => true, 'records' => []], $list->with(noContent: true)->toReference());
     }
 
     public function test_pagination_metadata(): void

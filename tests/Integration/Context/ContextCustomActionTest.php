@@ -14,7 +14,7 @@ class ContextCustomActionTest extends ApiIntegrationTestCase
         $this->context(['requests' => ['customers' => [
             'action' => 'custom', 'customAction' => 'mergeDuplicates',
             'data' => ['primaryCustomerId' => $primary->id, 'duplicateCustomerId' => $duplicate->id],
-        ]]])->assertOk()->assertJsonPath('data.customers.data.merged', true);
+        ]]])->assertOk()->assertJsonPath('results.customers.result.merged', true);
 
         $this->assertSoftDeleted('customers', ['id' => $duplicate->id]);
     }

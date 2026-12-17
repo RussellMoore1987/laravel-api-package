@@ -22,20 +22,19 @@ class RestBulkTest extends ApiIntegrationTestCase
 
         // dd($response->json());
         $this->assertEquals(201, $response->getStatusCode()); // created, HTTP 201 status code indicates successful creation
-        
-        $customerResponse = $response->json()['data']['customers'];
+
+        $customerResponse = $response->json()['results']['customers'];
         $this->assertCount(3, $customerResponse);
         $this->assertTrue($customerResponse['success']);
-        
+
         $this->assertEquals([
             'total' => 2,
             'successful' => 2,
             'failed' => 0,
-            'allOrNothing' => true
+            'allOrNothing' => true,
         ], $customerResponse['info']);
 
-        
-        $data = $customerResponse['data']; // the created data
+        $data = $customerResponse['records']; // the created data
         $this->assertCount(2, $data);
         $this->assertEquals(0, $data[0]['index']);
         $this->assertTrue($data[0]['success']);
@@ -43,25 +42,20 @@ class RestBulkTest extends ApiIntegrationTestCase
         $this->assertEquals(1, $data[1]['index']);
         $this->assertTrue($data[1]['success']);
 
+        $data = $response->json()['results']['customers']['records']; // the created data
 
+        // $this->assertCount(2, $jsonResponse['results']['customers']['records']);
 
-        $data = $response->json()['data']['customers']['data']; // the created data
-
-
-        // $this->assertCount(2, $jsonResponse['data']['customers']['data']);
-
-
-
-        // $response->assertCreated()->assertJsonPath('data.customers.info.successful', 2)->assertJsonPath('data.customers.info.allOrNothing', true);
-        // $ids = array_map(fn ($row) => $row['data']['id'], $response->json('data.customers.data'));
+        // $response->assertCreated()->assertJsonPath('results.customers.info.successful', 2)->assertJsonPath('results.customers.info.allOrNothing', true);
+        // $ids = array_map(fn ($row) => $row['record']['id'], $response->json('results.customers.records'));
 
         // $this->patchJson('/api/v1/customers/bulk?responseMode=dataOnlySlim', ['data' => [
         //     ['id' => $ids[0], 'data' => ['status' => 'inactive']], ['id' => $ids[1], 'data' => ['status' => 'archived']],
-        // ]])->assertOk()->assertJsonPath('data.customers.info.successful', 2);
+        // ]])->assertOk()->assertJsonPath('results.customers.info.successful', 2);
 
         // $this->assertSame(['inactive', 'archived'], [Customer::find($ids[0])->status, Customer::find($ids[1])->status]);
 
-        // $this->deleteJson('/api/v1/customers/bulk?responseMode=dataOnlySlim', ['ids' => $ids])->assertOk()->assertJsonPath('data.customers.info.successful', 2);
+        // $this->deleteJson('/api/v1/customers/bulk?responseMode=dataOnlySlim', ['ids' => $ids])->assertOk()->assertJsonPath('results.customers.info.successful', 2);
         // $this->assertSame(0, Customer::query()->count());
     }
 
@@ -72,9 +66,9 @@ class RestBulkTest extends ApiIntegrationTestCase
         ]]);
 
         $response->assertStatus(422)
-            ->assertJsonPath('data.customers.success', false)
-            ->assertJsonPath('data.customers.data.1.errors.last_name.0', 'The last name field is required.')
-            ->assertJsonPath('data.customers.info.failed', 2);
+            ->assertJsonPath('results.customers.success', false)
+            ->assertJsonPath('results.customers.records.1.errors.last_name.0', 'The last name field is required.')
+            ->assertJsonPath('results.customers.info.failed', 2);
         $this->assertSame(0, Customer::query()->count());
     }
 
@@ -85,10 +79,10 @@ class RestBulkTest extends ApiIntegrationTestCase
         ]]);
 
         $response->assertOk()
-            ->assertJsonPath('data.customers.success', false)
-            ->assertJsonPath('data.customers.data.0.success', true)
-            ->assertJsonPath('data.customers.data.1.success', false)
-            ->assertJsonPath('data.customers.info.successful', 1);
+            ->assertJsonPath('results.customers.success', false)
+            ->assertJsonPath('results.customers.records.0.success', true)
+            ->assertJsonPath('results.customers.records.1.success', false)
+            ->assertJsonPath('results.customers.info.successful', 1);
         $this->assertSame(1, Customer::query()->count());
     }
 }

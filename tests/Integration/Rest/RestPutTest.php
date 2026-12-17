@@ -20,7 +20,7 @@ class RestPutTest extends ApiIntegrationTestCase
         $this->putJson("/api/v1/customers/{$customer->id}", ['first_name' => 'Only'])->assertStatus(422)->assertJsonStructure(['errors' => ['last_name']]);
 
         $this->putJson("/api/v1/customers/{$customer->id}?responseMode=dataOnlySlim", ['first_name' => 'New', 'last_name' => 'Name'])
-            ->assertOk()->assertJsonPath('data.customers.data.state', null)->assertJsonPath('data.customers.data.notes', null);
+            ->assertOk()->assertJsonPath('results.customers.record.state', null)->assertJsonPath('results.customers.record.notes', null);
 
         $this->assertSame('hash', Customer::query()->find($customer->id)->password);
     }

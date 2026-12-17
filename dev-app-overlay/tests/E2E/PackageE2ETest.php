@@ -61,7 +61,7 @@ class PackageE2ETest extends TestCase
 
     private function remember(Response $response): Response
     {
-        if ($id = $response->json('data.customers.data.id')) {
+        if ($id = $response->json('results.customers.record.id')) {
             $this->createdCustomerIds[] = (int) $id;
         }
 
@@ -81,9 +81,9 @@ class PackageE2ETest extends TestCase
         $response = $this->api()->get('customers', ['responseMode' => 'fullInfo', 'orderBy' => 'last_name']);
 
         $this->assertTrue($response->successful());
-        $this->assertGreaterThanOrEqual(3, $response->json('data.customers.info.pagination.totalItems'));
-        $this->assertArrayHasKey('form', $response->json('data.customers.info'));
-        $this->assertArrayNotHasKey('password', $response->json('data.customers.data.0'));
+        $this->assertGreaterThanOrEqual(3, $response->json('results.customers.info.pagination.totalItems'));
+        $this->assertArrayHasKey('form', $response->json('results.customers.info'));
+        $this->assertArrayNotHasKey('password', $response->json('results.customers.records.0'));
         $this->assertSame('v1', $response->json('info.api.version'));
         $this->assertNotNull($response->header('X-RateLimit-Limit'));
     }
@@ -94,11 +94,11 @@ class PackageE2ETest extends TestCase
 
         $created = $this->remember($this->api()->post('customers', ['first_name' => 'End', 'last_name' => 'ToEnd', 'email' => $email]));
         $this->assertSame(201, $created->status());
-        $id = $created->json('data.customers.data.id');
+        $id = $created->json('results.customers.record.id');
 
         $this->assertSame(200, $this->api()->patch("customers/{$id}", ['last_name' => 'Updated'])->status());
         $found = $this->api()->get('customers', ['email' => $email, 'responseMode' => 'dataOnlySlim', 'methodCalls' => 'fullName']);
-        $this->assertSame('End Updated', $found->json('data.customers.data.0.fullName'));
+        $this->assertSame('End Updated', $found->json('results.customers.records.0.fullName'));
 
         $this->assertSame(422, $this->api()->post('customers', ['first_name' => 'Missing'])->status());
         $this->assertSame(204, $this->api()->delete("customers/{$id}")->status());
@@ -112,24 +112,24 @@ class PackageE2ETest extends TestCase
             'responseMode' => 'dataOnlySlim',
             'requests' => [
                 'customers' => ['action' => 'create', 'data' => ['first_name' => 'Ctx', 'last_name' => 'Chain']],
-                'order' => ['resource' => 'orders', 'action' => 'create', 'data' => ['customer_id' => '@customers.data.id', 'status' => 'open', 'total' => 25]],
+                'order' => ['resource' => 'orders', 'action' => 'create', 'data' => ['customer_id' => '@customers.record.id', 'status' => 'open', 'total' => 25]],
             ],
         ]);
         $this->remember($response);
 
         $this->assertSame(201, $response->status(), $response->body());
-        $customerId = $response->json('data.customers.data.id');
+        $customerId = $response->json('results.customers.record.id');
 
         $read = $this->api()->post('context', ['responseMode' => 'dataOnlySlim', 'requests' => [
             'customers' => ['id' => $customerId, 'include' => 'orders'],
         ]]);
 
-        $this->assertSame($customerId, $read->json('data.customers.data.id'));
-        $this->assertCount(1, $read->json('data.customers.data.orders'));
+        $this->assertSame($customerId, $read->json('results.customers.record.id'));
+        $this->assertCount(1, $read->json('results.customers.record.orders'));
 
         $failed = $this->api()->post('context', ['atomic' => true, 'responseMode' => 'dataOnlySlim', 'requests' => [
             'customers' => ['action' => 'create', 'data' => ['first_name' => 'Rolled', 'last_name' => 'Back']],
-            'order' => ['resource' => 'orders', 'action' => 'create', 'data' => ['customer_id' => '@customers.data.id', 'status' => 'teleported']],
+            'order' => ['resource' => 'orders', 'action' => 'create', 'data' => ['customer_id' => '@customers.record.id', 'status' => 'teleported']],
         ]]);
 
         $this->assertSame(422, $failed->status());

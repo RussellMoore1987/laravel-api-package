@@ -4,6 +4,7 @@ namespace CoreIntegration\LaravelApi\Actions;
 
 use CoreIntegration\LaravelApi\Auth\ApiContext;
 use CoreIntegration\LaravelApi\Enums\Action;
+use CoreIntegration\LaravelApi\Enums\ResultKind;
 use CoreIntegration\LaravelApi\Exceptions\NotFoundException;
 use CoreIntegration\LaravelApi\Exceptions\ValidationFailedException;
 use CoreIntegration\LaravelApi\Query\IncludePlanner;
@@ -96,6 +97,7 @@ class ReadAction
                 $paginator->getCollection()->map($row)->values()->all(),
                 pagination: ResourceResult::paginationOf($paginator),
                 action: Action::Read,
+                kind: ResultKind::Records,
             );
         }
 
@@ -104,7 +106,7 @@ class ReadAction
 
         $models = $query->limit($limit)->offset($request->offset ?? 0)->get();
 
-        return new ResourceResult($request->name, $definition->name, true, 200, $models->map($row)->values()->all(), action: Action::Read);
+        return new ResourceResult($request->name, $definition->name, true, 200, $models->map($row)->values()->all(), action: Action::Read, kind: ResultKind::Records);
     }
 
     private function assertWithinMax(string $key, int $value, int $max): void

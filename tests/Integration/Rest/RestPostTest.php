@@ -12,8 +12,8 @@ class RestPostTest extends ApiIntegrationTestCase
         $response = $this->postJson('/api/v1/customers?responseMode=dataOnly', ['first_name' => 'Ada', 'last_name' => 'Lovelace', 'email' => 'ada@example.com']);
 
         $response->assertCreated()
-            ->assertJsonPath('data.customers.success', true)
-            ->assertJsonPath('data.customers.data.first_name', 'Ada')
+            ->assertJsonPath('results.customers.success', true)
+            ->assertJsonPath('results.customers.record.first_name', 'Ada')
             ->assertJsonPath('info.responseMode', 'dataOnly');
 
         $this->assertDatabaseHas('customers', ['email' => 'ada@example.com', 'is_admin' => 0]);
@@ -75,10 +75,10 @@ class RestPostTest extends ApiIntegrationTestCase
         $duplicate = $this->makeCustomer();
 
         $this->postJson("/api/v1/customers/{$customer->id}/actions/archive?responseMode=dataOnlySlim", ['reason' => 'dupe'])
-            ->assertOk()->assertJsonPath('data.customers.data.status', 'archived');
+            ->assertOk()->assertJsonPath('results.customers.result.status', 'archived');
 
         $this->postJson('/api/v1/customers/actions/mergeDuplicates?responseMode=dataOnlySlim', ['primaryCustomerId' => $customer->id, 'duplicateCustomerId' => $duplicate->id])
-            ->assertOk()->assertJsonPath('data.customers.data.merged', true);
+            ->assertOk()->assertJsonPath('results.customers.result.merged', true);
 
         $this->postJson("/api/v1/customers/{$customer->id}/actions/nope")->assertNotFound();
         $this->postJson('/api/v1/customers/actions/mergeDuplicates', [])->assertStatus(422)->assertJsonStructure(['errors' => ['primaryCustomerId']]);

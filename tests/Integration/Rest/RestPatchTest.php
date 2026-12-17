@@ -11,7 +11,7 @@ class RestPatchTest extends ApiIntegrationTestCase
         $customer = $this->makeCustomer(['first_name' => 'Old', 'last_name' => 'Name']);
 
         $this->patchJson("/api/v1/customers/{$customer->id}?responseMode=dataOnlySlim", ['first_name' => 'New'])
-            ->assertOk()->assertJsonPath('data.customers.data.first_name', 'New')->assertJsonPath('data.customers.data.last_name', 'Name');
+            ->assertOk()->assertJsonPath('results.customers.record.first_name', 'New')->assertJsonPath('results.customers.record.last_name', 'Name');
     }
 
     public function test_patch_validation_errors_are_reported(): void

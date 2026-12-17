@@ -7,6 +7,7 @@ use CoreIntegration\LaravelApi\Actions\ResourceResult;
 use CoreIntegration\LaravelApi\Auth\QuotaStatus;
 use CoreIntegration\LaravelApi\Auth\RateLimitStatus;
 use CoreIntegration\LaravelApi\Enums\ResponseMode;
+use CoreIntegration\LaravelApi\Enums\ResultKind;
 use CoreIntegration\LaravelApi\Query\ResourceResolver;
 use CoreIntegration\LaravelApi\Request\InternalRequest;
 use CoreIntegration\LaravelApi\Response\MetadataBuilder;
@@ -155,7 +156,7 @@ class ResponseComponentTest extends TestCase
     {
         return new ResourceResult($name, 'customers', true, 200, [['id' => 1, 'first_name' => 'Ada']], pagination: [
             'currentPage' => 2, 'perPage' => 2, 'totalItems' => 5, 'lastPage' => 3, 'previousPage' => 1, 'nextPage' => 3,
-        ]);
+        ], kind: ResultKind::Records);
     }
 
     public function test_full_info_includes_everything(): void
@@ -163,9 +164,9 @@ class ResponseComponentTest extends TestCase
         $body = $this->respond(['customers' => $this->listResult()])->getData(true);
 
         $this->assertSame(200, $this->respond(['customers' => $this->listResult()])->getStatusCode());
-        $customers = $body['data']['customers'];
+        $customers = $body['results']['customers'];
         $this->assertTrue($customers['success']);
-        $this->assertSame([['id' => 1, 'first_name' => 'Ada']], $customers['data']);
+        $this->assertSame([['id' => 1, 'first_name' => 'Ada']], $customers['records']);
         $this->assertEqualsCanonicalizing(['pagination', 'form', 'endpoint', 'columns', 'defaultParameters'], array_keys($customers['info']));
         $this->assertSame(
             ['api' => ['version' => 'v1', 'deprecated' => false, 'supportEndsAt' => null],
@@ -180,7 +181,7 @@ class ResponseComponentTest extends TestCase
     {
         $body = $this->respond(['customers' => $this->listResult()], ResponseMode::DataOnly)->getData(true);
 
-        $this->assertSame(['pagination'], array_keys($body['data']['customers']['info']));
+        $this->assertSame(['pagination'], array_keys($body['results']['customers']['info']));
         $this->assertSame('dataOnly', $body['info']['responseMode']);
     }
 
@@ -188,8 +189,8 @@ class ResponseComponentTest extends TestCase
     {
         $body = $this->respond(['customers' => $this->listResult()], ResponseMode::DataOnlySlim)->getData(true);
 
-        $this->assertSame(['data'], array_keys($body));
-        $this->assertSame(['pagination'], array_keys($body['data']['customers']['info']));
+        $this->assertSame(['results'], array_keys($body));
+        $this->assertSame(['pagination'], array_keys($body['results']['customers']['info']));
     }
 
     public function test_column_data_returns_metadata_without_records(): void
@@ -197,8 +198,8 @@ class ResponseComponentTest extends TestCase
         $result = new ResourceResult('customers', 'customers', true, 200, null, withData: false);
         $body = $this->respond(['customers' => $result], ResponseMode::ColumnData)->getData(true);
 
-        $customers = $body['data']['customers'];
-        $this->assertArrayNotHasKey('data', $customers);
+        $customers = $body['results']['customers'];
+        $this->assertArrayNotHasKey('records', $customers);
         $this->assertEqualsCanonicalizing(['endpoint', 'columns', 'defaultParameters'], array_keys($customers['info']));
         $this->assertSame('columnData', $body['info']['responseMode']);
     }
@@ -208,7 +209,7 @@ class ResponseComponentTest extends TestCase
         $result = new ResourceResult('customers', 'customers', true, 200, null, withData: false);
         $body = $this->respond(['customers' => $result], ResponseMode::FormData)->getData(true);
 
-        $this->assertSame(['form'], array_keys($body['data']['customers']['info']));
+        $this->assertSame(['form'], array_keys($body['results']['customers']['info']));
     }
 
     public function test_response_meta_adds_sections_to_a_slim_response(): void
@@ -216,13 +217,13 @@ class ResponseComponentTest extends TestCase
         $options = ResponseOptions::fromInput('dataOnlySlim', 'form', ResponseMode::FullInfo);
         $body = $this->respond(['customers' => $this->listResult()], $options)->getData(true);
 
-        $this->assertSame(['data'], array_keys($body));
-        $this->assertEqualsCanonicalizing(['pagination', 'form'], array_keys($body['data']['customers']['info']));
+        $this->assertSame(['results'], array_keys($body));
+        $this->assertEqualsCanonicalizing(['pagination', 'form'], array_keys($body['results']['customers']['info']));
     }
 
     public function test_context_pagination_uses_page_instructions(): void
     {
-        $links = $this->respond(['customers' => $this->listResult()], ResponseMode::DataOnly)->getData(true)['data']['customers']['info']['pagination']['links'];
+        $links = $this->respond(['customers' => $this->listResult()], ResponseMode::DataOnly)->getData(true)['results']['customers']['info']['pagination']['links'];
 
         $this->assertSame(['page' => 1, 'perPage' => 2], $links['first']);
         $this->assertSame(['page' => 1, 'perPage' => 2], $links['previous']);
@@ -235,9 +236,9 @@ class ResponseComponentTest extends TestCase
         $http = Request::create('https://example.com/api/v1/customers', 'GET', ['status' => 'active', 'page' => 2, 'perPage' => 2]);
         $result = new ResourceResult('customers', 'customers', true, 200, [], pagination: [
             'currentPage' => 1, 'perPage' => 2, 'totalItems' => 5, 'lastPage' => 3, 'previousPage' => null, 'nextPage' => 2,
-        ]);
+        ], kind: ResultKind::Records);
 
-        $links = $this->respond(['customers' => $result], ResponseMode::DataOnly, InternalRequest::TRANSPORT_REST, $http)->getData(true)['data']['customers']['info']['pagination']['links'];
+        $links = $this->respond(['customers' => $result], ResponseMode::DataOnly, InternalRequest::TRANSPORT_REST, $http)->getData(true)['results']['customers']['info']['pagination']['links'];
 
         $this->assertNull($links['previous']);
         $this->assertSame('https://example.com/api/v1/customers?status=active&page=2&perPage=2', $links['next']);
@@ -263,20 +264,20 @@ class ResponseComponentTest extends TestCase
 
         $this->assertSame(422, $response->getStatusCode());
         $body = $response->getData(true);
-        $this->assertFalse($body['data']['customers']['success']);
-        $this->assertSame(['email' => ['Bad.']], $body['data']['customers']['errors']);
-        $this->assertArrayNotHasKey('data', $body['data']['customers']);
-        $this->assertArrayNotHasKey('info', $body['data']['customers']);
+        $this->assertFalse($body['results']['customers']['success']);
+        $this->assertSame(['email' => ['Bad.']], $body['results']['customers']['errors']);
+        $this->assertArrayNotHasKey('record', $body['results']['customers']);
+        $this->assertArrayNotHasKey('info', $body['results']['customers']);
     }
 
     public function test_bulk_summaries_are_part_of_the_resource_info(): void
     {
-        $bulk = new ResourceResult('customers', 'customers', false, 200, [['index' => 0, 'success' => true]], summary: ['total' => 2, 'successful' => 1, 'failed' => 1, 'allOrNothing' => false]);
+        $bulk = new ResourceResult('customers', 'customers', false, 200, [['index' => 0, 'success' => true]], summary: ['total' => 2, 'successful' => 1, 'failed' => 1, 'allOrNothing' => false], kind: ResultKind::Records);
 
         $body = $this->respond(['customers' => $bulk], ResponseMode::DataOnly, InternalRequest::TRANSPORT_REST)->getData(true);
 
-        $this->assertSame(['total' => 2, 'successful' => 1, 'failed' => 1, 'allOrNothing' => false], $body['data']['customers']['info']);
-        $this->assertFalse($body['data']['customers']['success']);
+        $this->assertSame(['total' => 2, 'successful' => 1, 'failed' => 1, 'allOrNothing' => false], $body['results']['customers']['info']);
+        $this->assertFalse($body['results']['customers']['success']);
     }
 
     public function test_status_codes_follow_the_results(): void

@@ -18,7 +18,7 @@ REST and Context **never implement separate query logic**: the REST parser produ
 4. **`RequestNormalizer` / `FilterParser` / `ValueGrammar`** (`Parsing`): turn shorthand and verbose syntax into an `InternalRequest` (`Request\*` value objects and a `FilterGroup` tree).
 5. **`QueryEngine`**: resolves the resource for the caller, checks the action, and dispatches to `ReadAction`, `CreateAction`, `UpdateAction`, `DeleteAction` (delete/restore), `CustomActionRunner` or `BulkAction`. Caller faults are returned as failed results, never thrown.
 6. **Query layer** (`Query`): `QueryScope` (permission constraints → id → trashed → client filters), `FilterApplier` (validation + SQL), `ValueCoercer`, `OrderApplier`, `IncludePlanner` (validates and builds eager loads), `RelationInspector`, `ResourceResolver`, `RecordSerializer`, `MethodCallInvoker`.
-7. **`ResponseFactory`** assembles the envelope; `MetadataBuilder` produces `form`, `endpoint`, `columns`, `defaultParameters`.
+7. **`ResponseFactory`** assembles the `results` envelope using each `ResourceResult`'s explicit kind (`records`, `record`, or `result`); `MetadataBuilder` produces `form`, `endpoint`, `columns`, `defaultParameters`. References use the same kind and successful bulk items contain `record`.
 
 Per-request state lives in `ApiContext` (stored on the HTTP request), never in singletons, so the package is safe under long-lived workers (Octane) and test suites that reuse an application instance.
 
@@ -52,7 +52,7 @@ src/
   Auth/          Actor, AccessRules, EffectivePermissions, resolver, token manager, quota manager, ApiContext
   Console/       artisan commands
   Contracts/     extension interfaces
-  Enums/         Action, Operator, FieldType, ResponseMode
+  Enums/         Action, Operator, FieldType, ResponseMode, ResultKind
   Events/        ApiTokenNearingExpiration
   Exceptions/    ApiException hierarchy, configuration exceptions
   Execution/     RequestExecutor, QueryEngine, ReferenceResolver, ComplexityCalculator

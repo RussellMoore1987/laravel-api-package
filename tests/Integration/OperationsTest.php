@@ -157,7 +157,8 @@ class OperationsTest extends TestCase
         $second = $this->createWithKey('create-customer-0001');
         $second->assertCreated()->assertHeader('Idempotent-Replayed', 'true');
 
-        $this->assertSame($first->json('data.customers.data'), $second->json('data.customers.data'));
+        $this->assertNotNull($first->json('results.customers.record.id'));
+        $this->assertSame($first->json('results.customers.record'), $second->json('results.customers.record'));
         $this->assertSame(1, Customer::query()->count());
     }
 
@@ -280,7 +281,7 @@ class OperationsTest extends TestCase
         $this->assertSame(201, $log->response_status);
         $this->assertSame('v1', $log->version);
         $this->assertSame(['customers'], $log->resources);
-        $this->assertEquals([['resource' => 'customers', 'action' => 'create', 'ids' => [$created->json('data.customers.data.id')], 'success' => true]], $log->operations);
+        $this->assertEquals([['resource' => 'customers', 'action' => 'create', 'ids' => [$created->json('results.customers.record.id')], 'success' => true]], $log->operations);
         $this->assertSame('127.0.0.1', $log->ip_address);
         $this->assertSame(119, $log->rate_limit_remaining);
         $this->assertSame(1, $log->quota_used);
@@ -312,7 +313,7 @@ class OperationsTest extends TestCase
         $this->actAsClient();
 
         $this->getJson('/api/v1/ghosts')->assertNotFound();
-        $this->postJson('/api/v1/context', ['requests' => ['a' => ['resource' => 'customers', 'x' => '@a.data.id']]])->assertStatus(422);
+        $this->postJson('/api/v1/context', ['requests' => ['a' => ['resource' => 'customers', 'x' => '@a.record.id']]])->assertStatus(422);
 
         $statuses = AuditLog::query()->orderBy('id')->pluck('response_status')->all();
         $this->assertSame([404, 422], $statuses);

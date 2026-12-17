@@ -12,23 +12,23 @@ class ContextGeneralTest extends ApiIntegrationTestCase
         $this->makeCustomer();
 
         $this->context(['responseMode' => 'columnData', 'requests' => ['customers' => []]])
-            ->assertOk()->assertJsonMissingPath('data.customers.data')->assertJsonPath('info.responseMode', 'columnData')
-            ->assertJsonStructure(['data' => ['customers' => ['info' => ['endpoint', 'columns', 'defaultParameters']]]]);
+            ->assertOk()->assertJsonMissingPath('results.customers.records')->assertJsonPath('info.responseMode', 'columnData')
+            ->assertJsonStructure(['results' => ['customers' => ['info' => ['endpoint', 'columns', 'defaultParameters']]]]);
 
         $this->context(['responseMode' => 'formData', 'requests' => ['customers' => []]])
-            ->assertOk()->assertJsonPath('data.customers.info.form.first_name.type', 'text');
+            ->assertOk()->assertJsonPath('results.customers.info.form.first_name.type', 'text');
 
         $combined = $this->context(['responseMode' => ['dataOnlySlim', 'formData'], 'requests' => ['customers' => []]]);
-        $combined->assertOk()->assertJsonMissingPath('info')->assertJsonStructure(['data' => ['customers' => ['data', 'info' => ['pagination', 'form']]]]);
+        $combined->assertOk()->assertJsonMissingPath('info')->assertJsonStructure(['results' => ['customers' => ['records', 'info' => ['pagination', 'form']]]]);
 
         $this->context(['responseMode' => 'dataOnly', 'responseMeta' => ['columns'], 'requests' => ['customers' => []]])
-            ->assertOk()->assertJsonStructure(['data' => ['customers' => ['info' => ['pagination', 'columns']]]]);
+            ->assertOk()->assertJsonStructure(['results' => ['customers' => ['info' => ['pagination', 'columns']]]]);
     }
 
     public function test_metadata_modes_do_not_perform_writes(): void
     {
         $this->context(['responseMode' => 'columnData', 'requests' => ['customers' => ['action' => 'create', 'data' => ['first_name' => 'A', 'last_name' => 'B']]]])
-            ->assertStatus(422)->assertJsonStructure(['data' => ['customers' => ['errors' => ['responseMode']]]]);
+            ->assertStatus(422)->assertJsonStructure(['results' => ['customers' => ['errors' => ['responseMode']]]]);
 
         $this->assertSame(0, Customer::query()->count());
     }
@@ -61,12 +61,12 @@ class ContextGeneralTest extends ApiIntegrationTestCase
         $this->makeCustomer();
 
         $mixed = $this->context(['responseMode' => 'dataOnlySlim', 'requests' => ['customers' => [], 'ghosts' => []]]);
-        $mixed->assertOk()->assertJsonPath('data.customers.success', true)->assertJsonPath('data.ghosts.success', false)
-            ->assertJsonPath('data.ghosts.errors.resource.0', "The resource 'ghosts' does not exist.");
+        $mixed->assertOk()->assertJsonPath('results.customers.success', true)->assertJsonPath('results.ghosts.success', false)
+            ->assertJsonPath('results.ghosts.errors.resource.0', "The resource 'ghosts' does not exist.");
 
         $this->context(['responseMode' => 'dataOnlySlim', 'requests' => ['ghosts' => []]])->assertNotFound();
         $this->context(['responseMode' => 'dataOnlySlim', 'requests' => ['customers' => ['nope' => 1]]])->assertStatus(422)
-            ->assertJsonPath('data.customers.success', false)->assertJsonStructure(['data' => ['customers' => ['errors' => ['nope']]]]);
+            ->assertJsonPath('results.customers.success', false)->assertJsonStructure(['results' => ['customers' => ['errors' => ['nope']]]]);
     }
 
     public function test_the_context_endpoint_only_accepts_post(): void

@@ -183,7 +183,7 @@ class InputHardeningTest extends TestCase
 
         $response = $this->postJson('/api/v1/context', ['responseMode' => 'dataOnlySlim', 'requests' => $requests]);
 
-        $rejected = array_filter($response->json('data'), fn ($entry) => ! $entry['success']);
+        $rejected = array_filter($response->json('results'), fn ($entry) => ! $entry['success']);
         $this->assertNotEmpty($rejected, 'some requests must be refused once the budget is spent');
         $this->assertArrayHasKey('complexity', reset($rejected)['errors']);
     }
@@ -227,7 +227,7 @@ class InputHardeningTest extends TestCase
     public function test_stored_markup_is_returned_as_inert_json(string $payload): void
     {
         $created = $this->postJson('/api/v1/customers?responseMode=dataOnlySlim', ['first_name' => $payload, 'last_name' => 'Xss', 'notes' => $payload])->assertCreated();
-        $id = $created->json('data.customers.data.id');
+        $id = $created->json('results.customers.record.id');
 
         $responses = [
             $created,
@@ -246,7 +246,7 @@ class InputHardeningTest extends TestCase
             $response->assertHeader('Content-Type', 'application/json')->assertHeader('X-Content-Type-Options', 'nosniff');
         }
 
-        $this->getJson("/api/v1/customers/{$id}?responseMode=dataOnlySlim")->assertJsonPath('data.customers.data.first_name', $payload);
+        $this->getJson("/api/v1/customers/{$id}?responseMode=dataOnlySlim")->assertJsonPath('results.customers.record.first_name', $payload);
     }
 
     #[DataProvider('xssPayloads')]
@@ -321,7 +321,7 @@ class InputHardeningTest extends TestCase
         $response = $this->getJson('/api/v1/customers?responseMode=dataOnlySlim')->assertOk();
 
         $this->assertStringNotContainsString('hash-value', $response->getContent());
-        $this->assertSame('Dev', $response->json('data.customers.data.0.last_name'));
+        $this->assertSame('Dev', $response->json('results.customers.records.0.last_name'));
     }
 
     public function test_an_unconfigured_model_without_unsafe_mode_is_a_configuration_error_not_an_exposure(): void

@@ -4,6 +4,7 @@ namespace CoreIntegration\LaravelApi\Actions;
 
 use CoreIntegration\LaravelApi\Auth\ApiContext;
 use CoreIntegration\LaravelApi\Enums\Action;
+use CoreIntegration\LaravelApi\Enums\ResultKind;
 use CoreIntegration\LaravelApi\Exceptions\ForbiddenException;
 use CoreIntegration\LaravelApi\Exceptions\NotFoundException;
 use CoreIntegration\LaravelApi\Exceptions\ValidationFailedException;
@@ -108,6 +109,7 @@ class UpdateAction
             200,
             ['affected' => count($ids)],
             action: Action::Update,
+            kind: ResultKind::Result,
         );
     }
 

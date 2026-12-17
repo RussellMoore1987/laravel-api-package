@@ -14,9 +14,9 @@ class ContextReadTest extends ApiIntegrationTestCase
 
         $this->context(['requests' => ['customers' => ['state' => 'UT']]])
             ->assertOk()
-            ->assertJsonCount(1, 'data.customers.data')
-            ->assertJsonPath('data.customers.data.0.first_name', 'Ada')
-            ->assertJsonPath('data.customers.info.pagination.totalItems', 1)
+            ->assertJsonCount(1, 'results.customers.records')
+            ->assertJsonPath('results.customers.records.0.first_name', 'Ada')
+            ->assertJsonPath('results.customers.info.pagination.totalItems', 1)
             ->assertJsonPath('info.requestCount', 1)
             ->assertJsonPath('info.responseMode', 'fullInfo');
     }
@@ -34,10 +34,10 @@ class ContextReadTest extends ApiIntegrationTestCase
         ]]);
 
         $response->assertOk()
-            ->assertJsonCount(1, 'data.activeCustomers.data')
-            ->assertJsonCount(1, 'data.inactiveCustomers.data')
-            ->assertJsonPath('data.customer.data.first_name', 'Ada')
-            ->assertJsonPath('data.byEmail.data.id', $ada->id);
+            ->assertJsonCount(1, 'results.activeCustomers.records')
+            ->assertJsonCount(1, 'results.inactiveCustomers.records')
+            ->assertJsonPath('results.customer.record.first_name', 'Ada')
+            ->assertJsonPath('results.byEmail.record.id', $ada->id);
     }
 
     public function test_verbose_filters_and_boolean_groups_from_the_specification(): void
@@ -70,8 +70,8 @@ class ContextReadTest extends ApiIntegrationTestCase
 
         $response = $this->context(['responseMode' => 'dataOnlySlim', 'requests' => ['verbose' => $verbose + ['resource' => 'customers'], 'shorthand' => $shorthand + ['resource' => 'customers']]]);
 
-        $verboseNames = array_column($response->json('data.verbose.data'), 'last_name');
-        $shorthandNames = array_column($response->json('data.shorthand.data'), 'last_name');
+        $verboseNames = array_column($response->json('results.verbose.records'), 'last_name');
+        $shorthandNames = array_column($response->json('results.shorthand.records'), 'last_name');
 
         // Adams matches the value branch only when last_order_at is set, so only Brown qualifies here.
         $this->assertSame(['Brown'], $verboseNames);
@@ -97,9 +97,9 @@ class ContextReadTest extends ApiIntegrationTestCase
         ]]);
 
         $response->assertOk()
-            ->assertJsonCount(1, 'data.customers.data')
-            ->assertJsonPath('data.customers.data.0.last_name', 'With')
-            ->assertJsonPath('data.customers.data.0.addresses', [['city' => 'Provo', 'state' => 'UT']])
-            ->assertJsonCount(1, 'data.customers.data.0.orders');
+            ->assertJsonCount(1, 'results.customers.records')
+            ->assertJsonPath('results.customers.records.0.last_name', 'With')
+            ->assertJsonPath('results.customers.records.0.addresses', [['city' => 'Provo', 'state' => 'UT']])
+            ->assertJsonCount(1, 'results.customers.records.0.orders');
     }
 }

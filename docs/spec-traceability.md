@@ -6,6 +6,8 @@ Short names: **Unit**: Enums, ListSplitter, ValueGrammar, FilterParser, ValueCoe
 
 `Rest*` and `Context*` refer to the focused test files in `tests/Integration/Rest/` and `tests/Integration/Context/`, respectively.
 
+Response evidence uses the `results` envelope and the `records`, `record`, and `result` payload keys; request bodies retain `data`.
+
 ## Context API specification
 
 | § | Requirement | Implementation | Tests | |

@@ -22,32 +22,32 @@ class WorkflowTest extends TestCase
         $created = $this->postJson('/api/v1/customers?responseMode=dataOnlySlim', [
             'first_name' => 'Ada', 'last_name' => 'Lovelace', 'email' => 'ada@example.com', 'state' => 'UT',
         ])->assertCreated();
-        $id = $created->json('data.customers.data.id');
+        $id = $created->json('results.customers.record.id');
 
         // read back, listed and filtered
-        $this->getJson("/api/v1/customers/{$id}?responseMode=dataOnlySlim")->assertOk()->assertJsonPath('data.customers.data.email', 'ada@example.com');
-        $this->getJson('/api/v1/customers?responseMode=dataOnlySlim&email=ada@example.com')->assertJsonCount(1, 'data.customers.data');
+        $this->getJson("/api/v1/customers/{$id}?responseMode=dataOnlySlim")->assertOk()->assertJsonPath('results.customers.record.email', 'ada@example.com');
+        $this->getJson('/api/v1/customers?responseMode=dataOnlySlim&email=ada@example.com')->assertJsonCount(1, 'results.customers.records');
 
         // partial update
-        $this->patchJson("/api/v1/customers/{$id}?responseMode=dataOnlySlim", ['state' => 'ID'])->assertOk()->assertJsonPath('data.customers.data.state', 'ID');
-        $this->getJson('/api/v1/customers?responseMode=dataOnlySlim&state=UT')->assertJsonCount(0, 'data.customers.data');
-        $this->getJson('/api/v1/customers?responseMode=dataOnlySlim&state=ID')->assertJsonCount(1, 'data.customers.data');
+        $this->patchJson("/api/v1/customers/{$id}?responseMode=dataOnlySlim", ['state' => 'ID'])->assertOk()->assertJsonPath('results.customers.record.state', 'ID');
+        $this->getJson('/api/v1/customers?responseMode=dataOnlySlim&state=UT')->assertJsonCount(0, 'results.customers.records');
+        $this->getJson('/api/v1/customers?responseMode=dataOnlySlim&state=ID')->assertJsonCount(1, 'results.customers.records');
 
         // full replacement clears optional fields but keeps hidden ones
         Customer::query()->whereKey($id)->update(['password' => 'hash', 'is_admin' => true]);
         $this->putJson("/api/v1/customers/{$id}?responseMode=dataOnlySlim", ['first_name' => 'Augusta', 'last_name' => 'King'])
-            ->assertOk()->assertJsonPath('data.customers.data.email', null)->assertJsonPath('data.customers.data.first_name', 'Augusta');
+            ->assertOk()->assertJsonPath('results.customers.record.email', null)->assertJsonPath('results.customers.record.first_name', 'Augusta');
         $this->assertDatabaseHas('customers', ['id' => $id, 'password' => 'hash', 'is_admin' => 1]);
 
         // delete hides the record everywhere
         $this->deleteJson("/api/v1/customers/{$id}")->assertNoContent();
         $this->getJson("/api/v1/customers/{$id}")->assertNotFound();
-        $this->getJson('/api/v1/customers?responseMode=dataOnlySlim')->assertJsonCount(0, 'data.customers.data');
-        $this->getJson('/api/v1/customers?responseMode=dataOnlySlim&trashed=only')->assertJsonCount(1, 'data.customers.data');
+        $this->getJson('/api/v1/customers?responseMode=dataOnlySlim')->assertJsonCount(0, 'results.customers.records');
+        $this->getJson('/api/v1/customers?responseMode=dataOnlySlim&trashed=only')->assertJsonCount(1, 'results.customers.records');
 
         // restore brings it back unchanged
-        $this->postJson("/api/v1/customers/{$id}/restore?responseMode=dataOnlySlim")->assertOk()->assertJsonPath('data.customers.data.first_name', 'Augusta');
-        $this->getJson('/api/v1/customers?responseMode=dataOnlySlim')->assertJsonCount(1, 'data.customers.data');
+        $this->postJson("/api/v1/customers/{$id}/restore?responseMode=dataOnlySlim")->assertOk()->assertJsonPath('results.customers.record.first_name', 'Augusta');
+        $this->getJson('/api/v1/customers?responseMode=dataOnlySlim')->assertJsonCount(1, 'results.customers.records');
         $this->assertSame(1, Customer::query()->count());
     }
 
@@ -58,13 +58,13 @@ class WorkflowTest extends TestCase
 
         $checkout = $this->postJson('/api/v1/context', ['atomic' => true, 'responseMode' => 'dataOnlySlim', 'requests' => [
             'customer' => ['resource' => 'customers', 'action' => 'create', 'data' => ['first_name' => 'John', 'last_name' => 'Smith', 'email' => 'john@example.com']],
-            'order' => ['resource' => 'orders', 'action' => 'create', 'data' => ['customer_id' => '@customer.data.id', 'status' => 'open', 'total' => 40]],
-            'shirts' => ['resource' => 'orderItems', 'action' => 'create', 'data' => ['order_id' => '@order.data.id', 'product_id' => $shirt->id, 'quantity' => 1, 'price' => 20]],
-            'hats' => ['resource' => 'orderItems', 'action' => 'create', 'data' => ['order_id' => '@order.data.id', 'product_id' => $hat->id, 'quantity' => 2, 'price' => 10]],
+            'order' => ['resource' => 'orders', 'action' => 'create', 'data' => ['customer_id' => '@customer.record.id', 'status' => 'open', 'total' => 40]],
+            'shirts' => ['resource' => 'orderItems', 'action' => 'create', 'data' => ['order_id' => '@order.record.id', 'product_id' => $shirt->id, 'quantity' => 1, 'price' => 20]],
+            'hats' => ['resource' => 'orderItems', 'action' => 'create', 'data' => ['order_id' => '@order.record.id', 'product_id' => $hat->id, 'quantity' => 2, 'price' => 10]],
         ]])->assertCreated();
 
-        $customerId = $checkout->json('data.customer.data.id');
-        $orderId = $checkout->json('data.order.data.id');
+        $customerId = $checkout->json('results.customer.record.id');
+        $orderId = $checkout->json('results.order.record.id');
         $this->assertSame(2, OrderItem::query()->where('order_id', $orderId)->count());
 
         // the same data is reachable through relationships in one call
@@ -72,14 +72,14 @@ class WorkflowTest extends TestCase
             'order' => ['resource' => 'orders', 'id' => $orderId, 'include' => ['customer' => ['fields' => 'id,email'], 'items' => ['include' => 'product']]],
         ]])->assertOk();
 
-        $this->assertSame('john@example.com', $view->json('data.order.data.customer.email'));
-        $this->assertEqualsCanonicalizing(['Shirt', 'Hat'], array_column(array_column($view->json('data.order.data.items'), 'product'), 'name'));
-        $this->assertSame($customerId, $view->json('data.order.data.customer.id'));
+        $this->assertSame('john@example.com', $view->json('results.order.record.customer.email'));
+        $this->assertEqualsCanonicalizing(['Shirt', 'Hat'], array_column(array_column($view->json('results.order.record.items'), 'product'), 'name'));
+        $this->assertSame($customerId, $view->json('results.order.record.customer.id'));
 
         // a failing second checkout leaves the first untouched
         $this->postJson('/api/v1/context', ['atomic' => true, 'responseMode' => 'dataOnlySlim', 'requests' => [
             'order' => ['resource' => 'orders', 'action' => 'create', 'data' => ['customer_id' => $customerId, 'status' => 'open']],
-            'bad' => ['resource' => 'orderItems', 'action' => 'create', 'data' => ['order_id' => '@order.data.id', 'product_id' => 999999, 'quantity' => 1]],
+            'bad' => ['resource' => 'orderItems', 'action' => 'create', 'data' => ['order_id' => '@order.record.id', 'product_id' => 999999, 'quantity' => 1]],
         ]])->assertStatus(409);
 
         $this->assertSame(1, Order::query()->count());
@@ -90,10 +90,10 @@ class WorkflowTest extends TestCase
         $this->postJson('/api/v1/context', ['responseMode' => 'dataOnlySlim', 'requests' => [
             'cancel' => ['resource' => 'customers', 'action' => 'update', 'email' => 'john@example.com', 'data' => ['status' => 'inactive']],
             'customer' => ['resource' => 'customers', 'id' => $customerId],
-        ]])->assertOk()->assertJsonPath('data.customer.data.status', 'inactive');
+        ]])->assertOk()->assertJsonPath('results.customer.record.status', 'inactive');
 
-        $this->getJson('/api/v1/customers?responseMode=dataOnlySlim&whereHas[orders][status]=shipped')->assertJsonCount(1, 'data.customers.data');
-        $this->getJson('/api/v1/customers?responseMode=dataOnlySlim&whereHas[orders][status]=open')->assertJsonCount(0, 'data.customers.data');
+        $this->getJson('/api/v1/customers?responseMode=dataOnlySlim&whereHas[orders][status]=shipped')->assertJsonCount(1, 'results.customers.records');
+        $this->getJson('/api/v1/customers?responseMode=dataOnlySlim&whereHas[orders][status]=open')->assertJsonCount(0, 'results.customers.records');
     }
 
     public function test_rest_and_context_see_each_others_changes(): void
@@ -104,10 +104,10 @@ class WorkflowTest extends TestCase
         $rest = $this->getJson('/api/v1/customers?responseMode=dataOnlySlim&orderBy=last_name');
         $context = $this->postJson('/api/v1/context', ['responseMode' => 'dataOnlySlim', 'requests' => ['customers' => ['orderBy' => 'last_name']]]);
 
-        $this->assertSame(['Context', 'Rest'], array_column($rest->json('data.customers.data'), 'last_name'));
-        $this->assertSame($rest->json('data.customers.data'), $context->json('data.customers.data'));
+        $this->assertSame(['Context', 'Rest'], array_column($rest->json('results.customers.records'), 'last_name'));
+        $this->assertSame($rest->json('results.customers.records'), $context->json('results.customers.records'));
 
-        $id = $rest->json('data.customers.data.1.id');
+        $id = $rest->json('results.customers.records.1.id');
         $this->postJson('/api/v1/context', ['requests' => ['customers' => ['action' => 'delete', 'id' => $id]]])->assertOk();
         $this->getJson("/api/v1/customers/{$id}")->assertNotFound();
     }
@@ -124,8 +124,8 @@ class WorkflowTest extends TestCase
 
         while ($url !== null) {
             $response = $this->getJson($url)->assertOk();
-            $seen = [...$seen, ...array_column($response->json('data.customers.data'), 'last_name')];
-            $url = $response->json('data.customers.info.pagination.links.next');
+            $seen = [...$seen, ...array_column($response->json('results.customers.records'), 'last_name')];
+            $url = $response->json('results.customers.info.pagination.links.next');
             $pages++;
         }
 
@@ -147,8 +147,8 @@ class WorkflowTest extends TestCase
 
         do {
             $response = $this->postJson('/api/v1/context', ['responseMode' => 'dataOnlySlim', 'requests' => ['customers' => $page + ['orderBy' => 'last_name']]])->assertOk();
-            $seen = [...$seen, ...array_column($response->json('data.customers.data'), 'last_name')];
-            $page = $response->json('data.customers.info.pagination.links.next');
+            $seen = [...$seen, ...array_column($response->json('results.customers.records'), 'last_name')];
+            $page = $response->json('results.customers.info.pagination.links.next');
         } while ($page !== null);
 
         $this->assertSame(['L1', 'L2', 'L3', 'L4', 'L5', 'L6', 'L7'], $seen);
@@ -160,16 +160,16 @@ class WorkflowTest extends TestCase
         $this->makeCustomer(['first_name' => 'Bob', 'last_name' => 'Brown', 'state' => 'ID']);
 
         // discover columns and operators
-        $columns = $this->getJson('/api/v1/customers?responseMode=columnData')->assertOk()->json('data.customers.info.columns');
+        $columns = $this->getJson('/api/v1/customers?responseMode=columnData')->assertOk()->json('results.customers.info.columns');
         $this->assertContains('contains', $columns['last_name']['operators']);
         $this->assertNotContains('contains', $columns['id']['operators']);
 
         // use a discovered operator
         $operator = in_array('contains', $columns['last_name']['operators'], true) ? 'contains' : 'eq';
-        $this->getJson("/api/v1/customers?responseMode=dataOnlySlim&last_name=brow::{$operator}")->assertJsonCount(1, 'data.customers.data');
+        $this->getJson("/api/v1/customers?responseMode=dataOnlySlim&last_name=brow::{$operator}")->assertJsonCount(1, 'results.customers.records');
 
         // discover the form and build a valid payload from it
-        $form = $this->getJson('/api/v1/customers?responseMode=formData')->assertOk()->json('data.customers.info.form');
+        $form = $this->getJson('/api/v1/customers?responseMode=formData')->assertOk()->json('results.customers.info.form');
         $payload = [];
         foreach ($form as $field => $definition) {
             if ($definition['required']) {
@@ -208,11 +208,11 @@ class WorkflowTest extends TestCase
             ['first_name' => 'C', 'last_name' => 'Three'],
         ]])->assertOk();
 
-        $this->assertSame([true, false, true], array_column($response->json('data.customers.data'), 'success'));
+        $this->assertSame([true, false, true], array_column($response->json('results.customers.records'), 'success'));
         $this->assertSame(2, Customer::query()->count());
 
         $retry = $this->postJson('/api/v1/customers/bulk?responseMode=dataOnlySlim', ['data' => [['first_name' => 'B', 'last_name' => 'Two', 'email' => 'fixed@example.com']]])->assertCreated();
-        $this->assertSame(1, $retry->json('data.customers.info.successful'));
+        $this->assertSame(1, $retry->json('results.customers.info.successful'));
         $this->assertSame(3, Customer::query()->count());
     }
 }

@@ -4,6 +4,7 @@ namespace CoreIntegration\LaravelApi\Actions;
 
 use CoreIntegration\LaravelApi\Auth\ApiContext;
 use CoreIntegration\LaravelApi\Enums\Action;
+use CoreIntegration\LaravelApi\Enums\ResultKind;
 use CoreIntegration\LaravelApi\Exceptions\ForbiddenException;
 use CoreIntegration\LaravelApi\Exceptions\NotFoundException;
 use CoreIntegration\LaravelApi\Exceptions\ValidationFailedException;
@@ -71,7 +72,7 @@ class CustomActionRunner
 
         $api->audit->record($resource->definition->name, Action::Custom->value, $record === null ? [] : [$record->getKey()], $name);
 
-        return new ResourceResult($request->name, $resource->definition->name, true, 200, $this->present($result, $resource), action: Action::Custom);
+        return new ResourceResult($request->name, $resource->definition->name, true, 200, $this->present($result, $resource), action: Action::Custom, kind: ResultKind::Result);
     }
 
     private function present(mixed $result, ResourceContext $resource): mixed

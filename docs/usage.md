@@ -136,8 +136,8 @@ Context: `{"action": "create", "bulk": true, "allOrNothing": false, "data": […
 `allOrNothing` defaults to `true` (one transaction; any failure rolls everything back and every item reports why). With `false`, valid items succeed and each item reports `success` or `errors`:
 
 ```json
-{ "data": { "customers": { "success": false,
-    "data": [ {"index": 0, "success": true, "data": {"id": 123}}, {"index": 1, "success": false, "errors": {"email": ["…"]}} ],
+{ "results": { "customers": { "success": false,
+    "records": [ {"index": 0, "success": true, "record": {"id": 123}}, {"index": 1, "success": false, "errors": {"email": ["…"]}} ],
     "info": { "total": 2, "successful": 1, "failed": 1, "allOrNothing": false } } } }
 ```
 
@@ -158,6 +158,8 @@ Context: `{"action": "custom", "customAction": "archive", "id": 123, "data": {�
 
 Send `Idempotency-Key: <8-191 chars of letters, digits, . _ : ->` on any non-GET request. A retry with the same key and an identical request replays the stored response with `Idempotent-Replayed: true`; the same key with a different request is `422`; a duplicate while the first request is still running is `409`. Keys are scoped to the authenticated actor and expire after `idempotency.ttl_hours`.
 
+Previously stored responses are replayed verbatim, so keys created before the response-key breaking change may replay the old shape until they expire.
+
 ## Context calls
 
 ```json
@@ -166,7 +168,7 @@ Send `Idempotency-Key: <8-191 chars of letters, digits, . _ : ->` on any non-GET
   "responseMode": "dataOnlySlim",
   "requests": {
     "customer": { "resource": "customers", "email": "john@example.com", "single": true },
-    "invoices": { "resource": "invoices", "customer_id": "@customer.data.id" },
+    "invoices": { "resource": "invoices", "customer_id": "@customer.record.id" },
     "products": { "active": true, "page": 2, "perPage": 2 },
     "locations": {}
   }
@@ -174,7 +176,7 @@ Send `Idempotency-Key: <8-191 chars of letters, digits, . _ : ->` on any non-GET
 ```
 
 * **Names and aliases.** The request name is the resource when it matches an exposed resource; otherwise set `resource`.
-* **References.** `"@customer.data.id"` takes a value from another request's result; `"@invoices.data.*.id"` takes a list. A literal string beginning with `@` is written `@@…`. A reference that cannot be resolved (for example `null`) fails the request instead of silently becoming a `null` filter.
+* **References.** `"@customer.record.id"` takes a value from a single record; `"@invoices.records.*.id"` takes a list. Custom-action and mass-update values use `@name.result.*`, and a bulk item uses `@name.records.0.record.id`. A literal string beginning with `@` is written `@@…`. A reference that cannot be resolved (for example `null`) fails the request instead of silently becoming a `null` filter.
 * **Dependency graph.** Dependencies are detected automatically, executed in dependency order, and cycles are rejected (`422`, `errors.requests`). Independent requests run sequentially in declaration order; results are returned in declaration order.
 * **Failures.** A request whose dependency failed does not run. Without `atomic`, independent requests succeed or fail separately.
 * **`atomic: true`** runs the whole call in one database transaction (on the default connection). The first failure rolls everything back; every earlier request reports `errors.transaction`.
@@ -187,13 +189,15 @@ All responses share one shape, regardless of transport:
 
 ```json
 {
-  "data": { "customers": { "success": true, "data": [ … ], "info": { "pagination": { "currentPage": 1, "perPage": 25, "totalItems": 391, "lastPage": 16, "previousPage": null, "nextPage": 2, "links": { … } } } } },
+  "results": { "customers": { "success": true, "records": [ … ], "info": { "pagination": { "currentPage": 1, "perPage": 25, "totalItems": 391, "lastPage": 16, "previousPage": null, "nextPage": 2, "links": { … } } } } },
   "info": { "api": { "version": "v1", "deprecated": false, "supportEndsAt": null },
             "rateLimit": { "limit": 120, "remaining": 117, "resetAt": "2026-10-21T22:00:00Z" },
             "quota": { "limit": null, "used": 4721, "remaining": null, "resetAt": null },
             "requestCount": 1, "defaultResponseMode": "fullInfo", "responseMode": "fullInfo" }
 }
 ```
+
+Each named entry uses `records` for list reads and bulk operations, `record` for single reads and create/update/replace/restore/delete, or `result` for mass updates and custom actions. Successful bulk items contain `record`. The key does not depend on the response mode. A `single` read without a match returns `"record": null`; metadata-only entries omit the payload. Input `data` is unchanged.
 
 | `responseMode` | Records | Per-resource `info` | Root `info` |
 |---|---|---|---|
@@ -233,4 +237,4 @@ Every error key maps to an **array** of messages.
 | `429` | Rate limit or quota exceeded (`errors.rateLimit` / `errors.quota`) |
 | `500` | Unexpected server error: always the generic `errors.server`, never internals |
 
-REST reports a failed single operation as `{"errors": …}`; Context reports failures inside each request entry (`data.<name>.success = false`) and uses the status described above. Whole-call problems (malformed body, circular references) are `{"errors": …}`.
+REST reports a failed single operation as `{"errors": …}`; Context reports failures inside each request entry (`results.<name>.success = false`) and uses the status described above. Whole-call problems (malformed body, circular references) are `{"errors": …}`.

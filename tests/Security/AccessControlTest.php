@@ -112,10 +112,10 @@ class AccessControlTest extends TestCase
             'allowed' => ['resource' => 'customers'],
         ]]);
         $response->assertOk()
-            ->assertJsonPath('data.orders.success', false)
-            ->assertJsonPath('data.viaInclude.success', false)
-            ->assertJsonPath('data.viaFilter.success', false)
-            ->assertJsonPath('data.allowed.success', true);
+            ->assertJsonPath('results.orders.success', false)
+            ->assertJsonPath('results.viaInclude.success', false)
+            ->assertJsonPath('results.viaFilter.success', false)
+            ->assertJsonPath('results.allowed.success', true);
         $this->assertSame(1, Order::query()->count());
     }
 
@@ -229,17 +229,17 @@ class AccessControlTest extends TestCase
         $customer = $this->makeCustomer(['internal_score' => 77]);
 
         $this->actAsClient();
-        $this->getJson("/api/v1/customers/{$customer->id}?responseMode=dataOnlySlim")->assertJsonMissingPath('data.customers.data.internal_score');
+        $this->getJson("/api/v1/customers/{$customer->id}?responseMode=dataOnlySlim")->assertJsonMissingPath('results.customers.record.internal_score');
         $this->getJson('/api/v1/customers?columns=internal_score')->assertStatus(422);
 
         $this->actAsClient(['resources' => ['customers' => ['readable' => '*']]]);
-        $this->getJson("/api/v1/customers/{$customer->id}?responseMode=dataOnlySlim")->assertJsonMissingPath('data.customers.data.internal_score');
+        $this->getJson("/api/v1/customers/{$customer->id}?responseMode=dataOnlySlim")->assertJsonMissingPath('results.customers.record.internal_score');
 
         $this->actAsClient(['resources' => ['customers' => ['readable' => ['id', 'internal_score']]]]);
-        $this->getJson("/api/v1/customers/{$customer->id}?responseMode=dataOnlySlim")->assertJsonPath('data.customers.data.internal_score', 77);
+        $this->getJson("/api/v1/customers/{$customer->id}?responseMode=dataOnlySlim")->assertJsonPath('results.customers.record.internal_score', 77);
 
         $this->actAsClient(['resources' => ['customers' => ['readable' => ['id', 'internal_score']]]], ['resources' => ['customers' => ['readable' => ['id']]]]);
-        $this->getJson("/api/v1/customers/{$customer->id}?responseMode=dataOnlySlim")->assertJsonMissingPath('data.customers.data.internal_score');
+        $this->getJson("/api/v1/customers/{$customer->id}?responseMode=dataOnlySlim")->assertJsonMissingPath('results.customers.record.internal_score');
     }
 
     public function test_restricted_fields_are_never_writable_unless_the_config_says_so(): void
@@ -336,15 +336,15 @@ class AccessControlTest extends TestCase
         Address::query()->create(['customer_id' => $ofB->id, 'line1' => 'secret street', 'city' => 'x']);
         $this->useToken($tokenA);
 
-        $this->getJson('/api/v1/customers?responseMode=dataOnlySlim')->assertJsonCount(1, 'data.customers.data')->assertJsonPath('data.customers.data.0.last_name', 'OfA');
+        $this->getJson('/api/v1/customers?responseMode=dataOnlySlim')->assertJsonCount(1, 'results.customers.records')->assertJsonPath('results.customers.records.0.last_name', 'OfA');
         $this->getJson("/api/v1/customers/{$ofB->id}")->assertNotFound();
-        $this->getJson('/api/v1/customers?responseMode=dataOnlySlim&last_name=OfB')->assertJsonCount(0, 'data.customers.data');
-        $this->getJson('/api/v1/customers?responseMode=dataOnlySlim&assigned_user_id='.$ofB->assigned_user_id)->assertJsonCount(0, 'data.customers.data');
-        $this->getJson('/api/v1/customers?responseMode=dataOnlySlim&whereHas[orders][status]=open')->assertJsonCount(0, 'data.customers.data');
+        $this->getJson('/api/v1/customers?responseMode=dataOnlySlim&last_name=OfB')->assertJsonCount(0, 'results.customers.records');
+        $this->getJson('/api/v1/customers?responseMode=dataOnlySlim&assigned_user_id='.$ofB->assigned_user_id)->assertJsonCount(0, 'results.customers.records');
+        $this->getJson('/api/v1/customers?responseMode=dataOnlySlim&whereHas[orders][status]=open')->assertJsonCount(0, 'results.customers.records');
 
         // the related resource is reachable, but the parent's constraint still applies when including it
         $this->getJson('/api/v1/orders?responseMode=dataOnlySlim&include=customer')
-            ->assertOk()->assertJsonPath('data.orders.data.0.customer', null);
+            ->assertOk()->assertJsonPath('results.orders.records.0.customer', null);
 
         $everything = $this->postJson('/api/v1/context', ['requests' => ['customers' => ['include' => 'orders,addresses'], 'byId' => ['resource' => 'customers', 'id' => $ofB->id]]])->getContent();
         $this->assertStringNotContainsString('OfB', $everything);
@@ -360,10 +360,10 @@ class AccessControlTest extends TestCase
         $this->putJson("/api/v1/customers/{$ofB->id}", ['first_name' => 'X', 'last_name' => 'Y'])->assertNotFound();
         $this->deleteJson("/api/v1/customers/{$ofB->id}")->assertNotFound();
         $this->postJson("/api/v1/customers/{$ofB->id}/actions/archive")->assertNotFound();
-        $this->patchJson('/api/v1/customers/bulk?responseMode=dataOnlySlim', ['allOrNothing' => false, 'data' => [['id' => $ofB->id, 'data' => ['notes' => 'pwned']]]])->assertNotFound()->assertJsonPath('data.customers.data.0.success', false);
-        $this->deleteJson('/api/v1/customers/bulk?responseMode=dataOnlySlim', ['allOrNothing' => false, 'ids' => [$ofB->id]])->assertNotFound()->assertJsonPath('data.customers.info.failed', 1);
-        $this->postJson('/api/v1/context', ['responseMode' => 'dataOnlySlim', 'requests' => ['mass' => ['resource' => 'customers', 'action' => 'update', 'last_name' => 'OfB', 'data' => ['notes' => 'pwned']]]])->assertOk()->assertJsonPath('data.mass.data.affected', 0);
-        $this->postJson('/api/v1/context', ['responseMode' => 'dataOnlySlim', 'requests' => ['mass' => ['resource' => 'customers', 'action' => 'update', 'assigned_user_id' => '0::gte', 'data' => ['notes' => 'pwned']]]])->assertOk()->assertJsonPath('data.mass.data.affected', 1);
+        $this->patchJson('/api/v1/customers/bulk?responseMode=dataOnlySlim', ['allOrNothing' => false, 'data' => [['id' => $ofB->id, 'data' => ['notes' => 'pwned']]]])->assertNotFound()->assertJsonPath('results.customers.records.0.success', false);
+        $this->deleteJson('/api/v1/customers/bulk?responseMode=dataOnlySlim', ['allOrNothing' => false, 'ids' => [$ofB->id]])->assertNotFound()->assertJsonPath('results.customers.info.failed', 1);
+        $this->postJson('/api/v1/context', ['responseMode' => 'dataOnlySlim', 'requests' => ['mass' => ['resource' => 'customers', 'action' => 'update', 'last_name' => 'OfB', 'data' => ['notes' => 'pwned']]]])->assertOk()->assertJsonPath('results.mass.result.affected', 0);
+        $this->postJson('/api/v1/context', ['responseMode' => 'dataOnlySlim', 'requests' => ['mass' => ['resource' => 'customers', 'action' => 'update', 'assigned_user_id' => '0::gte', 'data' => ['notes' => 'pwned']]]])->assertOk()->assertJsonPath('results.mass.result.affected', 1);
 
         $this->assertNull($ofB->fresh()->notes);
         $this->assertNull($ofB->fresh()->deleted_at);
@@ -389,7 +389,7 @@ class AccessControlTest extends TestCase
 
         $created = $this->postJson('/api/v1/customers?responseMode=dataOnlySlim', ['first_name' => 'N', 'last_name' => 'Ew', 'assigned_user_id' => $ofB->assigned_user_id])->assertCreated();
 
-        $this->assertNotSame($ofB->assigned_user_id, $created->json('data.customers.data.assigned_user_id'));
+        $this->assertNotSame($ofB->assigned_user_id, $created->json('results.customers.record.assigned_user_id'));
     }
 
     public function test_references_cannot_smuggle_hidden_or_foreign_data(): void
@@ -399,11 +399,11 @@ class AccessControlTest extends TestCase
 
         $response = $this->postJson('/api/v1/context', ['responseMode' => 'dataOnlySlim', 'requests' => [
             'customer' => ['resource' => 'customers', 'single' => true],
-            'leak' => ['resource' => 'customers', 'last_name' => '@customer.data.password'],
-            'ok' => ['resource' => 'customers', 'last_name' => '@customer.data.last_name'],
+            'leak' => ['resource' => 'customers', 'last_name' => '@customer.record.password'],
+            'ok' => ['resource' => 'customers', 'last_name' => '@customer.record.last_name'],
         ]]);
 
-        $response->assertOk()->assertJsonPath('data.leak.success', false)->assertJsonPath('data.ok.success', true);
+        $response->assertOk()->assertJsonPath('results.leak.success', false)->assertJsonPath('results.ok.success', true);
         $this->assertStringNotContainsString(self::HASH, $response->getContent());
     }
 }

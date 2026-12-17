@@ -4,6 +4,7 @@ namespace CoreIntegration\LaravelApi\Actions;
 
 use CoreIntegration\LaravelApi\Auth\ApiContext;
 use CoreIntegration\LaravelApi\Enums\Action;
+use CoreIntegration\LaravelApi\Enums\ResultKind;
 use CoreIntegration\LaravelApi\Exceptions\ApiException;
 use CoreIntegration\LaravelApi\Query\ResourceContext;
 use CoreIntegration\LaravelApi\Request\InternalRequest;
@@ -41,7 +42,7 @@ class BulkAction
                         transport: $request->transport,
                     ));
 
-                    $items[] = ['index' => $item->index, 'success' => true, 'data' => $result->data];
+                    $items[] = ['index' => $item->index, 'success' => true, 'record' => $result->data];
                 } catch (ApiException $exception) {
                     $firstFailure ??= $exception;
                     $items[] = ['index' => $item->index, 'success' => false, 'errors' => $exception->errors()];
@@ -84,6 +85,7 @@ class BulkAction
                 'allOrNothing' => $request->allOrNothing,
             ],
             action: $request->action,
+            kind: ResultKind::Records,
         );
     }
 

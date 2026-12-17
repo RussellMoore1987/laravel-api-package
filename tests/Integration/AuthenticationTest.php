@@ -122,7 +122,7 @@ class AuthenticationTest extends TestCase
         $this->makeCustomer(['first_name' => 'Ada']);
 
         $this->actingAs($user)->getJson('/api/v1/customers?responseMode=dataOnlySlim')
-            ->assertOk()->assertJsonPath('data.customers.data.0.first_name', 'Ada');
+            ->assertOk()->assertJsonPath('results.customers.records.0.first_name', 'Ada');
     }
 
     public function test_session_users_without_a_group_are_forbidden(): void
@@ -194,7 +194,7 @@ class AuthenticationTest extends TestCase
         $created = $this->postJson('/api/v1/customers?responseMode=dataOnlySlim', ['first_name' => 'A', 'last_name' => 'B']);
 
         $created->assertCreated();
-        $this->assertSame(['id', 'first_name'], array_keys($created->json('data.customers.data')));
+        $this->assertSame(['id', 'first_name'], array_keys($created->json('results.customers.record')));
         $this->assertDatabaseHas('customers', ['last_name' => 'B']);
     }
 
@@ -219,15 +219,15 @@ class AuthenticationTest extends TestCase
         $theirs = $this->makeCustomer(['assigned_user_id' => $rep->id + 100, 'last_name' => 'Theirs']);
         $this->useToken($token);
 
-        $this->getJson('/api/v1/customers?responseMode=dataOnlySlim')->assertJsonCount(1, 'data.customers.data')->assertJsonPath('data.customers.data.0.last_name', 'Mine');
+        $this->getJson('/api/v1/customers?responseMode=dataOnlySlim')->assertJsonCount(1, 'results.customers.records')->assertJsonPath('results.customers.records.0.last_name', 'Mine');
         $this->getJson("/api/v1/customers/{$theirs->id}")->assertNotFound();
         $this->getJson("/api/v1/customers/{$mine->id}")->assertOk();
-        $this->getJson('/api/v1/customers?responseMode=dataOnlySlim&assigned_user_id='.($rep->id + 100))->assertJsonCount(0, 'data.customers.data');
+        $this->getJson('/api/v1/customers?responseMode=dataOnlySlim&assigned_user_id='.($rep->id + 100))->assertJsonCount(0, 'results.customers.records');
         $this->patchJson("/api/v1/customers/{$theirs->id}", ['notes' => 'x'])->assertNotFound();
         $this->deleteJson("/api/v1/customers/{$theirs->id}")->assertNotFound();
 
         $created = $this->postJson('/api/v1/customers?responseMode=dataOnlySlim', ['first_name' => 'N', 'last_name' => 'Ew', 'assigned_user_id' => 12345]);
-        $created->assertCreated()->assertJsonPath('data.customers.data.assigned_user_id', $rep->id);
+        $created->assertCreated()->assertJsonPath('results.customers.record.assigned_user_id', $rep->id);
     }
 
     public function test_clients_with_different_groups_see_different_data(): void
@@ -237,9 +237,9 @@ class AuthenticationTest extends TestCase
         [, $wide] = $this->createClient();
 
         $this->useToken($narrow);
-        $narrowKeys = array_keys($this->getJson('/api/v1/customers?responseMode=dataOnlySlim')->json('data.customers.data.0'));
+        $narrowKeys = array_keys($this->getJson('/api/v1/customers?responseMode=dataOnlySlim')->json('results.customers.records.0'));
         $this->useToken($wide);
-        $wideKeys = array_keys($this->getJson('/api/v1/customers?responseMode=dataOnlySlim')->json('data.customers.data.0'));
+        $wideKeys = array_keys($this->getJson('/api/v1/customers?responseMode=dataOnlySlim')->json('results.customers.records.0'));
 
         $this->assertSame(['id', 'last_name'], $narrowKeys);
         $this->assertGreaterThan(5, count($wideKeys));

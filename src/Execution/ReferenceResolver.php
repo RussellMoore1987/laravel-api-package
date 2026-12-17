@@ -6,7 +6,7 @@ use CoreIntegration\LaravelApi\Actions\ResourceResult;
 use CoreIntegration\LaravelApi\Exceptions\ValidationFailedException;
 
 /**
- * Cross-request references: "@request.data.id" or "@request.data.*.id".
+ * Cross-request references: "@request.record.id" or "@request.records.*.id".
  * A literal string starting with "@" is written "@@...".
  */
 class ReferenceResolver

@@ -3,6 +3,7 @@
 namespace CoreIntegration\LaravelApi\Actions;
 
 use CoreIntegration\LaravelApi\Enums\Action;
+use CoreIntegration\LaravelApi\Enums\ResultKind;
 use CoreIntegration\LaravelApi\Exceptions\ApiException;
 use Illuminate\Contracts\Pagination\LengthAwarePaginator;
 
@@ -26,6 +27,7 @@ final readonly class ResourceResult
         public bool $withData = true,
         public bool $noContent = false,
         public ?Action $action = null,
+        public ResultKind $kind = ResultKind::Record,
     ) {}
 
     public static function failed(string $name, string $resource, ApiException $exception, ?Action $action = null): self
@@ -52,14 +54,14 @@ final readonly class ResourceResult
     /** Shape visible to "@name.path" references from other Context requests. */
     public function toReference(): array
     {
-        return ['success' => $this->success, 'data' => $this->data];
+        return ['success' => $this->success, $this->kind->value => $this->data];
     }
 
     public function with(?bool $withData = null, ?bool $noContent = null): self
     {
         return new self(
             $this->name, $this->resource, $this->success, $this->status, $this->data, $this->errors,
-            $this->pagination, $this->summary, $withData ?? $this->withData, $noContent ?? $this->noContent, $this->action,
+            $this->pagination, $this->summary, $withData ?? $this->withData, $noContent ?? $this->noContent, $this->action, $this->kind,
         );
     }
 }

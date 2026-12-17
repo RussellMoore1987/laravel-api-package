@@ -70,7 +70,7 @@ class RequestExecutorTest extends TestCase
     public function test_requests_are_ordered_by_their_dependencies_not_their_declaration(): void
     {
         $results = $this->execute([
-            'order' => ['resource' => 'orders', 'action' => 'create', 'data' => ['customer_id' => '@customer.data.id', 'status' => 'open']],
+            'order' => ['resource' => 'orders', 'action' => 'create', 'data' => ['customer_id' => '@customer.record.id', 'status' => 'open']],
             'customer' => ['resource' => 'customers', 'action' => 'create', 'data' => ['first_name' => 'Chained', 'last_name' => 'Create']],
         ]);
 
@@ -86,8 +86,8 @@ class RequestExecutorTest extends TestCase
 
         $results = $this->execute([
             'customer' => ['resource' => 'customers', 'action' => 'create', 'data' => ['first_name' => 'A', 'last_name' => 'B']],
-            'order' => ['resource' => 'orders', 'action' => 'create', 'data' => ['customer_id' => '@customer.data.id', 'status' => 'open']],
-            'line' => ['resource' => 'orderItems', 'action' => 'create', 'data' => ['order_id' => '@order.data.id', 'product_id' => $product->id, 'quantity' => 2]],
+            'order' => ['resource' => 'orders', 'action' => 'create', 'data' => ['customer_id' => '@customer.record.id', 'status' => 'open']],
+            'line' => ['resource' => 'orderItems', 'action' => 'create', 'data' => ['order_id' => '@order.record.id', 'product_id' => $product->id, 'quantity' => 2]],
         ]);
 
         $this->assertTrue($results['line']->success, json_encode($results['line']->errors));
@@ -103,7 +103,7 @@ class RequestExecutorTest extends TestCase
 
         $results = $this->execute([
             'orders' => ['customer_id' => $customer->id],
-            'items' => ['resource' => 'orderItems', 'order_id' => ['operator' => 'in', 'value' => '@orders.data.*.id']],
+            'items' => ['resource' => 'orderItems', 'order_id' => ['operator' => 'in', 'value' => '@orders.records.*.id']],
         ]);
 
         $this->assertTrue($results['items']->success, json_encode($results['items']->errors));
@@ -117,7 +117,7 @@ class RequestExecutorTest extends TestCase
 
         $results = $this->execute([
             'none' => ['resource' => 'customers', 'last_name' => 'NoSuchPerson'],
-            'orders' => ['customer_id' => ['operator' => 'in', 'value' => '@none.data.*.id']],
+            'orders' => ['customer_id' => ['operator' => 'in', 'value' => '@none.records.*.id']],
         ]);
 
         $this->assertTrue($results['orders']->success);
@@ -128,7 +128,7 @@ class RequestExecutorTest extends TestCase
     {
         $results = $this->execute([
             'customer' => ['resource' => 'customers', 'action' => 'create', 'data' => ['first_name' => 'Missing last name']],
-            'order' => ['resource' => 'orders', 'action' => 'create', 'data' => ['customer_id' => '@customer.data.id']],
+            'order' => ['resource' => 'orders', 'action' => 'create', 'data' => ['customer_id' => '@customer.record.id']],
         ]);
 
         $this->assertFalse($results['customer']->success);
@@ -143,7 +143,7 @@ class RequestExecutorTest extends TestCase
 
         $results = $this->execute([
             'customer' => ['resource' => 'customers', 'last_name' => 'NoSuchPerson', 'single' => true],
-            'orders' => ['customer_id' => '@customer.data.id'],
+            'orders' => ['customer_id' => '@customer.record.id'],
         ]);
 
         $this->assertTrue($results['customer']->success);
@@ -167,15 +167,15 @@ class RequestExecutorTest extends TestCase
     {
         $this->expectException(ValidationFailedException::class);
 
-        $this->execute(['orders' => ['customer_id' => '@ghost.data.id']]);
+        $this->execute(['orders' => ['customer_id' => '@ghost.record.id']]);
     }
 
     public function test_circular_dependencies_are_rejected_before_anything_runs(): void
     {
         foreach ([
-            ['a' => ['resource' => 'customers', 'last_name' => '@b.data.0.last_name'], 'b' => ['resource' => 'customers', 'last_name' => '@a.data.0.last_name']],
-            ['a' => ['resource' => 'customers', 'last_name' => '@a.data.0.last_name']],
-            ['a' => ['resource' => 'customers', 'x' => '@c.data'], 'b' => ['resource' => 'customers', 'x' => '@a.data'], 'c' => ['resource' => 'customers', 'x' => '@b.data']],
+            ['a' => ['resource' => 'customers', 'last_name' => '@b.records.0.last_name'], 'b' => ['resource' => 'customers', 'last_name' => '@a.records.0.last_name']],
+            ['a' => ['resource' => 'customers', 'last_name' => '@a.records.0.last_name']],
+            ['a' => ['resource' => 'customers', 'x' => '@c.record'], 'b' => ['resource' => 'customers', 'x' => '@a.record'], 'c' => ['resource' => 'customers', 'x' => '@b.record']],
         ] as $requests) {
             try {
                 $this->execute($requests);
@@ -190,7 +190,7 @@ class RequestExecutorTest extends TestCase
     {
         $results = $this->execute([
             'customer' => ['resource' => 'customers', 'action' => 'create', 'data' => ['first_name' => 'A', 'last_name' => 'B']],
-            'order' => ['resource' => 'orders', 'action' => 'create', 'data' => ['customer_id' => '@customer.data.id', 'status' => 'open']],
+            'order' => ['resource' => 'orders', 'action' => 'create', 'data' => ['customer_id' => '@customer.record.id', 'status' => 'open']],
         ], atomic: true);
 
         $this->assertTrue($results['customer']->success);
@@ -203,7 +203,7 @@ class RequestExecutorTest extends TestCase
     {
         $results = $this->execute([
             'customer' => ['resource' => 'customers', 'action' => 'create', 'data' => ['first_name' => 'A', 'last_name' => 'B']],
-            'order' => ['resource' => 'orders', 'action' => 'create', 'data' => ['customer_id' => '@customer.data.id', 'status' => 'teleported']],
+            'order' => ['resource' => 'orders', 'action' => 'create', 'data' => ['customer_id' => '@customer.record.id', 'status' => 'teleported']],
             'later' => ['resource' => 'customers', 'action' => 'create', 'data' => ['first_name' => 'C', 'last_name' => 'D']],
         ], atomic: true);
 
@@ -219,7 +219,7 @@ class RequestExecutorTest extends TestCase
     {
         $results = $this->execute([
             'customer' => ['resource' => 'customers', 'action' => 'create', 'data' => ['first_name' => 'A', 'last_name' => 'B']],
-            'order' => ['resource' => 'orders', 'action' => 'create', 'data' => ['customer_id' => '@customer.data.id', 'status' => 'teleported']],
+            'order' => ['resource' => 'orders', 'action' => 'create', 'data' => ['customer_id' => '@customer.record.id', 'status' => 'teleported']],
         ]);
 
         $this->assertTrue($results['customer']->success);
@@ -257,7 +257,7 @@ class RequestExecutorTest extends TestCase
         $engine->method('execute')->willReturnCallback(fn (InternalRequest $request) => new ResourceResult($request->name, $request->resource, true, 200, null));
         $this->instance(QueryEngine::class, $engine);
 
-        $results = $this->execute(['a' => ['resource' => 'customers'], 'b' => ['resource' => 'orders', 'customer_id' => '@a.data.0.id']]);
+        $results = $this->execute(['a' => ['resource' => 'customers'], 'b' => ['resource' => 'orders', 'customer_id' => '@a.records.0.id']]);
 
         $this->assertTrue($results['a']->success);
         $this->assertFalse($results['b']->success);

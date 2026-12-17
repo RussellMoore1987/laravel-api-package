@@ -36,10 +36,10 @@ class ResponseFactory
             return Json::response(['errors' => $only->errors], $only->status);
         }
 
-        $body = ['data' => []];
+        $body = ['results' => []];
 
         foreach ($results as $name => $result) {
-            $body['data'][$name] = $this->resourceEntry($result, $options, $api, $transport, $http);
+            $body['results'][$name] = $this->resourceEntry($result, $options, $api, $transport, $http);
         }
 
         if ($options->mode->includesRootInfo()) {
@@ -74,11 +74,11 @@ class ResponseFactory
         $entry = ['success' => $result->success];
 
         if ($result->summary !== null) {
-            $entry['data'] = $result->data;
+            $entry[$result->kind->value] = $result->data;
         } elseif (! $result->success) {
             $entry['errors'] = $result->errors;
         } elseif ($result->withData) {
-            $entry['data'] = $result->data;
+            $entry[$result->kind->value] = $result->data;
         }
 
         $info = [];

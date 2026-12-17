@@ -16,7 +16,7 @@ class RestDeleteTest extends ApiIntegrationTestCase
         $this->getJson("/api/v1/customers/{$customer->id}")->assertNotFound();
 
         $this->postJson("/api/v1/customers/{$customer->id}/restore?responseMode=dataOnlySlim")
-            ->assertOk()->assertJsonPath('data.customers.data.id', $customer->id);
+            ->assertOk()->assertJsonPath('results.customers.record.id', $customer->id);
         $this->getJson("/api/v1/customers/{$customer->id}")->assertOk();
 
         $this->postJson("/api/v1/customers/{$customer->id}/restore")->assertNotFound();
@@ -28,7 +28,7 @@ class RestDeleteTest extends ApiIntegrationTestCase
         $customer = $this->makeCustomer();
 
         $this->deleteJson("/api/v1/customers/{$customer->id}?responseMode=dataOnlySlim")
-            ->assertOk()->assertJsonPath('data.customers.data', ['id' => $customer->id, 'deleted' => true]);
+            ->assertOk()->assertJsonPath('results.customers.record', ['id' => $customer->id, 'deleted' => true]);
     }
 
     public function test_deleting_a_missing_record(): void
